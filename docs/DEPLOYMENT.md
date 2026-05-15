@@ -42,7 +42,7 @@ docker compose up -d --build
 Load data with the CLI inside the API image:
 
 ```bash
-docker compose run --rm api qalaair ingest-openaq --start 2020-01-01 --end 2026-12-16
+docker compose run --rm api qalaair ingest-openaq --start 2020-01-01 --end 2026-05-15
 ```
 
 ```bash

@@ -12,7 +12,7 @@ Each source below was checked by fetching real files in December 2026. "Used" me
 | Endpoint | `https://openaq-data-archive.s3.amazonaws.com/records/csv.gz/locationid={id}/year={yyyy}/month={mm}/location-{id}-{yyyymmdd}.csv.gz` | `https://noaa-ghcnh-pds.s3.amazonaws.com/hourly/access/by-year/{yyyy}/parquet/GHCNh_KZM00036870_{yyyy}.parquet` |
 | Catalogue | [registry.opendata.aws/openaq](https://registry.opendata.aws/openaq/) | [registry.opendata.aws/noaa-ghcnh](https://registry.opendata.aws/noaa-ghcnh/) |
 | Format | One gzip CSV per location per day: `location_id, sensors_id, location, datetime, lat, lon, parameter, units, value` | One Parquet file per station per year, ~240 columns with per-field quality codes |
-| Coverage held | Reference: 2020-04-09 to 2025-11-14 UTC. Low-cost: 2024-04-24 to 2026-02-11 UTC | 2020-01-01 to 2026-12-12 UTC |
+| Coverage held | Reference: 2020-04-09 to 2025-11-14 UTC. Low-cost: 2024-04-24 to 2026-02-11 UTC | 2020-01-01 to 2026-05-15 UTC |
 | Update frequency | Daily files; the archive lags the live API and can rewrite past days | Station reports every 3 hours; files refreshed by NOAA |
 | Licence | Set by each upstream provider. OpenAQ redistributes; check its terms and the provider's | U.S. Government work, no restrictions |
 | Attribution | "Air quality data from OpenAQ (openaq.org) and its upstream providers" | "Weather observations: NOAA NCEI GHCNh, station KZM00036870 (Almaty)" |
