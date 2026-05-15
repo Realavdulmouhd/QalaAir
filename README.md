@@ -19,8 +19,7 @@ by any government body, by Kazhydromet, by OpenAQ, or by the U.S. Department of 
 | Weather | Seasonal rank correlations with bootstrap intervals. Association only. |
 | Web | Next.js app: overview, map, stations, forecast, weather, anomalies, quality, status, sources. |
 
-**The data is not live.** The OpenAQ API, Open-Meteo and Kazakh government portals are not
-connected yet, so QalaAir runs on public archives. The reference monitor's last reading is
+Live ingest uses the OpenAQ v3 API via `ingest-live`; historical backtests run on public archives. The reference monitor's last reading is
 2025-11-14 UTC. The app labels data as live (3 h or less), delayed (48 h or less) or stale, and
 `/api/v1/forecast/latest` refuses to forecast from stale input.
 
