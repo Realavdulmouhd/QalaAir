@@ -1,0 +1,13 @@
+.env
+*.pyc
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+backend/artifacts/
+node_modules/
+.coverage
+htmlcov/
+.mypy_cache/
+.hypothesis/
+AGENTS.md
