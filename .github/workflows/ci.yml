@@ -1,0 +1,90 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
+        env: { POSTGRES_USER: qalaair, POSTGRES_PASSWORD: qalaair_dev, POSTGRES_DB: qalaair_test }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U qalaair" --health-interval 5s --health-retries 20
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest -q --cov=qalaair --cov-report=term
+        env:
+          QALAAIR_TEST_DATABASE_URL: postgresql+psycopg://qalaair:qalaair_dev@localhost:5432/qalaair_test
+      - run: uv run pip-audit --progress-spinner off
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+
+  # Browser and accessibility tests against a production build, an API and a seeded database.
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
+        env: { POSTGRES_USER: qalaair, POSTGRES_PASSWORD: qalaair_dev, POSTGRES_DB: qalaair_e2e }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U qalaair" --health-interval 5s --health-retries 20
+    env:
+      QALAAIR_DATABASE_URL: postgresql+psycopg://qalaair:qalaair_dev@localhost:5432/qalaair_e2e
+      QALAAIR_ARTIFACTS_DIR: ${{ github.workspace }}/backend/artifacts
+      QALAAIR_RATE_LIMIT_EXEMPT_NETWORKS: '["127.0.0.1/32"]'
+      QALAAIR_API_URL: http://127.0.0.1:8000
+      E2E_BASE_URL: http://127.0.0.1:3000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - name: Seed the test database
+        working-directory: backend
+        run: |
+          uv sync --frozen
+          uv run python scripts/seed_e2e.py
+      - name: Start the API
+        working-directory: backend
+        run: |
+          nohup uv run qalaair serve --port 8000 > api.log 2>&1 &
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:8000/api/v1/health && exit 0; sleep 2; done
+          cat api.log
+          exit 1
+      - name: Build and start the web app
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          nohup npm start > web.log 2>&1 &
+          for i in $(seq 1 30); do curl -fs -o /dev/null http://127.0.0.1:3000/ && exit 0; sleep 2; done
+          cat web.log
+          exit 1
+      - name: Run Playwright
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
