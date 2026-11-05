@@ -1,6 +1,6 @@
 # API latency
 
-Measured on 2026-12-18 on a single Linux machine against the full Almaty dataset (about one
+Measured on 2026-05-15 on a single Linux machine against the full Almaty dataset (about one
 million readings). One local client sent 30 sequential requests per endpoint after one warm-up
 request. One uvicorn worker; the rate limiter exempts localhost. Treat these figures as a guide
 only: production hardware and network will differ.

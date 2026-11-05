@@ -84,4 +84,4 @@ make no medical claim.
 ## Maintenance
 
 Re-run `qalaair forecast` after each data load. The report and this card's numbers must be
-regenerated together; numbers here come from the run on 2026-12-17.
+regenerated together; numbers here come from the run on 2026-05-15.
