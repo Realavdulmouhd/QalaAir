@@ -50,7 +50,7 @@ cd backend && uv sync && uv run alembic upgrade head
 ```
 
 ```bash
-uv run qalaair ingest-openaq --start 2020-01-01 --end 2026-12-16
+uv run qalaair ingest-openaq --start 2020-01-01 --end 2026-05-15
 ```
 
 ```bash
