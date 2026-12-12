@@ -58,3 +58,4 @@ Mapped to OWASP ASVS 5.0.0 chapter names where they apply.
 - No container image scan or SBOM yet.
 - The web CSP allows `'unsafe-inline'` scripts and styles because Next.js injects inline
   bootstrap scripts. A nonce-based CSP through middleware would remove that.
+
