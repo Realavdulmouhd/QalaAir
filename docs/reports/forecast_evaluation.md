@@ -106,3 +106,4 @@ Chosen: 1 day: Ridge regression (log); 2 day: Random forest; 3 day: Random fores
 | `w_p_change` | 0.8% |
 | `w_p_mean` | 0.8% |
 | `y_lag2` | 0.7% |
+
