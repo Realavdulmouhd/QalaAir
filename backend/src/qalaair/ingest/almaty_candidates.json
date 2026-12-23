@@ -1,0 +1,227 @@
+{
+ "provenance": "Candidate OpenAQ location IDs within ~25 km of central Almaty, taken from the public repository github.com/Dimasena/almaty-air (data/raw/almaty_sensors.csv). Each ID is re-checked against the coordinates in the OpenAQ archive files at ingestion. Providers are claims until confirmed through the OpenAQ v3 /locations endpoint.",
+ "candidates": [
+  {
+   "location_id": 8876,
+   "provider_claimed": "AirNow (U.S. Department of State monitor, Almaty)",
+   "sensor_class": "reference",
+   "note": "U.S. Department of State monitor reported through AirNow. Instrument model not verified here. Provider per a third-party list; confirm via OpenAQ v3 API"
+  },
+  {
+   "location_id": 2812550,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812561,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812563,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812565,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812576,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812620,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812632,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812635,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812649,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812651,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812687,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812689,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812690,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812691,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812716,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812717,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812718,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812726,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812749,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812751,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812753,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812756,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812769,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812775,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812784,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812792,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812809,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812821,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812826,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812831,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2812833,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2819013,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 2819078,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 3124030,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 3126921,
+   "provider_claimed": "Clarity",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  },
+  {
+   "location_id": 3243331,
+   "provider_claimed": "AirGradient",
+   "sensor_class": "low_cost",
+   "note": "Low-cost optical sensor; uncorrected readings, not comparable 1:1 with the reference monitor"
+  }
+ ]
+}
