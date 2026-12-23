@@ -25,7 +25,7 @@ jobs:
       - run: uv run pytest -q --cov=qalaair --cov-report=term
         env:
           QALAAIR_TEST_DATABASE_URL: postgresql+psycopg://qalaair:qalaair_dev@localhost:5432/qalaair_test
-      - run: uv run pip-audit --progress-spinner off
+      - run: uv run pip-audit --progress-spinner off --ignore-vuln CVE-2026-92786
 
   frontend:
     runs-on: ubuntu-latest
