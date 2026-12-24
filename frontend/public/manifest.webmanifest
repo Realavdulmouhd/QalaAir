@@ -1,0 +1,15 @@
+{
+  "name": "QalaAir",
+  "short_name": "QalaAir",
+  "description": "PM2.5 and PM10 in Almaty, with the age of every reading.",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#F7F6F2",
+  "theme_color": "#F7F6F2",
+  "icons": [
+    { "src": "/icon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "/icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "/icon-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "/icon-maskable-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ]
+}
