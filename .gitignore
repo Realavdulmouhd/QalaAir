@@ -10,4 +10,4 @@ node_modules/
 htmlcov/
 .mypy_cache/
 .hypothesis/
-AGENTS.md
+backend/logs/

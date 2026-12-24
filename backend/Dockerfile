@@ -21,6 +21,7 @@ ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 QALAAIR_ARTIFACTS_DIR=/app/ar
 USER qalaair
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"
-# No --forwarded-allow-ips "*": trusting X-Forwarded-For from anyone would let a caller pick the
-# IP the rate limiter sees. Callers reach the API directly over the internal network.
-CMD ["uvicorn", "qalaair.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
+# X-Forwarded-For is trusted only from the compose network, where the web service relays browser
+# downloads with the visitor's address. Trusting it from anyone would let a caller pick the IP the
+# rate limiter sees.
+CMD ["uvicorn", "qalaair.api.app:app", "--host", "0.0.0.0", "--port", "8000", "--forwarded-allow-ips", "172.28.0.0/24"]

@@ -16,6 +16,10 @@ class Settings(BaseSettings):
 
     openaq_archive_base: str = "https://openaq-data-archive.s3.amazonaws.com"
     ghcnh_base: str = "https://noaa-ghcnh-pds.s3.amazonaws.com"
+    openaq_api_base: str = "https://api.openaq.org/v3"
+    openaq_api_key: SecretStr = SecretStr("")
+    # How far back a live run looks for a sensor with no stored readings, or after a long gap.
+    live_lookback_days: int = Field(default=30, ge=1, le=90)
 
     http_timeout_s: float = 30.0
     http_concurrency: int = Field(default=16, ge=1, le=64)

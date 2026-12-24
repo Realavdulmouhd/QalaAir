@@ -5,20 +5,25 @@ Each source below was checked by fetching real files in December 2026. "Used" me
 
 ## Register
 
-| | OpenAQ archive | NOAA GHCNh |
-|---|---|---|
-| Status | Used | Used |
-| Provider | OpenAQ, mirroring upstream networks | NOAA National Centers for Environmental Information |
-| Endpoint | `https://openaq-data-archive.s3.amazonaws.com/records/csv.gz/locationid={id}/year={yyyy}/month={mm}/location-{id}-{yyyymmdd}.csv.gz` | `https://noaa-ghcnh-pds.s3.amazonaws.com/hourly/access/by-year/{yyyy}/parquet/GHCNh_KZM00036870_{yyyy}.parquet` |
-| Catalogue | [registry.opendata.aws/openaq](https://registry.opendata.aws/openaq/) | [registry.opendata.aws/noaa-ghcnh](https://registry.opendata.aws/noaa-ghcnh/) |
-| Format | One gzip CSV per location per day: `location_id, sensors_id, location, datetime, lat, lon, parameter, units, value` | One Parquet file per station per year, ~240 columns with per-field quality codes |
-| Coverage held | Reference: 2020-04-09 to 2025-11-14 UTC. Low-cost: 2024-04-24 to 2026-02-11 UTC | 2020-01-01 to 2026-05-15 UTC |
-| Update frequency | Daily files; the archive lags the live API and can rewrite past days | Station reports every 3 hours; files refreshed by NOAA |
-| Licence | Set by each upstream provider. OpenAQ redistributes; check its terms and the provider's | U.S. Government work, no restrictions |
-| Attribution | "Air quality data from OpenAQ (openaq.org) and its upstream providers" | "Weather observations: NOAA NCEI GHCNh, station KZM00036870 (Almaty)" |
-| API key | None (public bucket) | None (public bucket) |
-| Rate limits | None published; QalaAir caps itself at 16 parallel requests | None published |
-| Reliability seen | 0 failed files in 18,581 fetched. Files are found through the bucket listing, so a listed file that answers 403 or 404 counts as failed and marks the run partial | 9 yearly files fetched, 0 failures. A year with no file (404) is treated as absent |
+| | OpenAQ archive | OpenAQ API v3 | NOAA GHCNh |
+|---|---|---|---|
+| Status | Used | Used by `qalaair ingest-live` when a key is set | Used |
+| Provider | OpenAQ, mirroring upstream networks | OpenAQ, relaying upstream networks | NOAA National Centers for Environmental Information |
+| Endpoint | `https://openaq-data-archive.s3.amazonaws.com/records/csv.gz/locationid={id}/year={yyyy}/month={mm}/location-{id}-{yyyymmdd}.csv.gz` | `https://api.openaq.org/v3/locations/{id}` and `/v3/sensors/{id}/measurements?datetime_from=&datetime_to=&limit=&page=` | `https://noaa-ghcnh-pds.s3.amazonaws.com/hourly/access/by-year/{yyyy}/parquet/GHCNh_KZM00036870_{yyyy}.parquet` |
+| Catalogue | [registry.opendata.aws/openaq](https://registry.opendata.aws/openaq/) | [openaq.org](https://openaq.org/) | [registry.opendata.aws/noaa-ghcnh](https://registry.opendata.aws/noaa-ghcnh/) |
+| Format | One gzip CSV per location per day: `location_id, sensors_id, location, datetime, lat, lon, parameter, units, value` | JSON; each measurement carries `value`, `parameter.units` and `period.datetimeTo` in UTC and local time | One Parquet file per station per year, ~240 columns with per-field quality codes |
+| Coverage held | Reference: 2020-04-09 to 2025-11-14 UTC. Low-cost: 2024-04-24 to 2026-02-11 UTC | From the newest stored reading, at most 30 days back per run | 2020-01-01 to 2026-05-15 UTC |
+| Update frequency | Daily files; the archive lags the live API and can rewrite past days | Hourly values as providers send them | Station reports every 3 hours; files refreshed by NOAA |
+| Licence | Set by each upstream provider. OpenAQ redistributes; check its terms and the provider's | Per location in the `licenses` field; for 8876, "US Public Domain" | U.S. Government work, no restrictions |
+| Attribution | "Air quality data from OpenAQ (openaq.org) and its upstream providers" | Same as the archive | "Weather observations: NOAA NCEI GHCNh, station KZM00036870 (Almaty)" |
+| API key | None (public bucket) | Required, in the `X-API-Key` header; `QALAAIR_OPENAQ_API_KEY` | None (public bucket) |
+| Rate limits | None published; QalaAir caps itself at 16 parallel requests | 60 requests a minute per key; `x-ratelimit-remaining` and `x-ratelimit-reset` on every answer. QalaAir waits for the reset on a 429 and tries 5 times | None published |
+| Reliability seen | 0 failed files in 18,581 fetched. Files are found through the bucket listing, so a listed file that answers 403 or 404 counts as failed and marks the run partial | Tested against recorded answers only; see `tests/test_live_ingest.py` | 9 yearly files fetched, 0 failures. A year with no file (404) is treated as absent |
+
+Readings from the API are stored like archive readings: same station and sensor rows, same
+normalisation and quality rules, raw value, raw unit and the provider's local timestamp kept.
+The API's `period.datetimeTo.local` matches the archive's timestamp and its value matches the
+archive's text value, so a reading fetched both ways is stored once.
 
 ## What the OpenAQ archive holds for Almaty
 
@@ -27,8 +32,9 @@ Station candidates come from a public third-party list
 MIT License; the notice is in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)).
 QalaAir does not trust that list. Each location is created only if the coordinates inside its
 own archive files fall in the study area (lat 43.05 to 43.45, lon 76.65 to 77.15). Provider names
-stay marked `provider_verified: false` until checked through the OpenAQ v3 API, which is not
-connected yet.
+stay marked `provider_verified: false` until `qalaair ingest-live` reads the location's metadata
+from the OpenAQ v3 API. Then the provider, owner and monitor status come from the API, and the
+name from the list is kept only as `provider_claimed`.
 
 | Class | Locations | Readings | Parameters |
 |---|---:|---:|---|
@@ -59,7 +65,6 @@ stored as null with the raw kept. Precipitation is almost never reported, so no 
 
 | Source | Status |
 |---|---|
-| OpenAQ API v3 (live) | Needs an API key held on the server and network access to `api.openaq.org`. Planned as the live feed. |
 | Kazhydromet monitoring posts | No documented open API or licence found. Figures appear in bulletins and apps only. |
 | data.egov.kz / stat.gov.kz | Annual city means of PM2.5 and PM10. Too coarse for forecasting. Not connected. |
 | Open-Meteo, ERA5, CAMS | Would give forecast-time weather and reanalysis. Not connected. |
@@ -67,7 +72,7 @@ stored as null with the raw kept. Precipitation is almost never reported, so no 
 
 ## Background research consulted
 
-- OpenAQ documentation and AWS open-data registry entry: [docs.openaq.org](https://docs.openaq.org/), [registry.opendata.aws/openaq](https://registry.opendata.aws/openaq/)
+- OpenAQ documentation, the source of its API on [github.com/openaq](https://github.com/openaq) and the AWS open-data registry entry: [docs.openaq.org](https://docs.openaq.org/), [registry.opendata.aws/openaq](https://registry.opendata.aws/openaq/)
 - U.S. EPA PM2.5 AQI revision (2024) and AirNow technical documents: [epa.gov PM NAAQS](https://www.epa.gov/pm-pollution/final-reconsideration-national-ambient-air-quality-standards-particulate-matter-pm), [airnow.gov AQI basics](https://www.airnow.gov/aqi/aqi-basics/)
 - WHO global air quality guidelines (2021)
 - Studies of Almaty PM2.5 sources and seasonality, including work by Nazarbayev University researchers ([nur.nu.edu.kz](https://nur.nu.edu.kz/)) and [PubMed 37141317](https://pubmed.ncbi.nlm.nih.gov/37141317/)

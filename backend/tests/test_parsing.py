@@ -28,6 +28,10 @@ def test_unit_normalisation():
     assert normalise_unit("pm25", "µg/m³", "n/a")[2] == "unparseable_value"
 
 
+def test_a_value_that_overflows_when_scaled_is_refused():
+    assert normalise_unit("no2", "ppm", "1.797693134862316e+305") == (None, "ppb", "unparseable_value")
+
+
 def test_parse_file_keeps_raw_and_skips_non_pollutants():
     content = make_csv_gz(
         [

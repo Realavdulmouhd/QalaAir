@@ -3,7 +3,7 @@
  "candidates": [
   {
    "location_id": 8876,
-   "provider_claimed": "AirNow (U.S. Department of State monitor, Almaty)",
+   "provider_claimed": "AirNow, U.S. Department of State monitor in Almaty",
    "sensor_class": "reference",
    "note": "U.S. Department of State monitor reported through AirNow. Instrument model not verified here. Provider per a third-party list; confirm via OpenAQ v3 API"
   },

@@ -2,8 +2,8 @@
 
 Station candidates are NOT trusted as ground truth. Each one is checked against the coordinates
 inside the source files before it is created, and anything that falls outside the study area is
-refused. Provider names for OpenAQ locations come from a third-party list until they are
-confirmed through the OpenAQ v3 API (`provider_verified` stays false until then).
+refused. Provider names for OpenAQ locations come from a third-party list until a live run reads
+them from the OpenAQ v3 API, which sets `provider_verified` to true.
 """
 
 import json
@@ -22,6 +22,15 @@ SOURCES = [
         "license": "Varies by upstream provider; see OpenAQ terms and each provider's licence",
         "attribution": "Air quality data from OpenAQ (openaq.org) and its upstream providers",
         "notes": "Daily csv.gz per location. Lags the live API. Files can be rewritten.",
+    },
+    {
+        "id": "openaq-api",
+        "name": "OpenAQ API v3",
+        "provider": "OpenAQ, relaying upstream providers (AirNow, Clarity, AirGradient and others)",
+        "url": "https://api.openaq.org/v3",
+        "license": "Varies by upstream provider; the API states each location's licence",
+        "attribution": "Air quality data from OpenAQ (openaq.org) and its upstream providers",
+        "notes": "Hourly readings newer than the archive. Needs an API key; 60 requests a minute.",
     },
     {
         "id": "noaa-ghcnh",

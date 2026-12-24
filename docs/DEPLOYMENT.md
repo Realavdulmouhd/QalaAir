@@ -17,7 +17,7 @@ live. Base images are pinned by digest; Dependabot proposes digest updates.
 | `migrate` | Same as `api`, runs `alembic upgrade head` | Profile `ops`, run on demand |
 
 The internal network uses subnet `172.28.0.0/24`. The API exempts that subnet from its rate
-limit, because the web container relays every visitor's requests.
+limit, because the web service relays every visitor's requests.
 
 ## First deploy
 
@@ -96,5 +96,7 @@ Keep the evaluation JSON in volume `artifacts` with the database backup; the API
 
 ## Going live with real-time data
 
-Needs network access from the host to `api.openaq.org` and an OpenAQ API key held on the server.
-The live client and its setting are not written yet; see [ROADMAP.md](ROADMAP.md).
+Needs network access from the host to `api.openaq.org` and an OpenAQ API key in
+`QALAAIR_OPENAQ_API_KEY`, set in the environment of the job, never in a committed file. Run
+`qalaair ingest-live` hourly, then `qalaair issue-forecast`. [OPERATIONS.md](OPERATIONS.md) has the
+Windows Task Scheduler setup and a cron line.

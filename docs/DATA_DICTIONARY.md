@@ -83,7 +83,7 @@ and training data), `params`, `train_start`, `train_end`.
 
 Metrics per model version, `split` (`validation`, `test`), `horizon` and `segment` (`all`,
 `season_DJF` and so on, `lags_complete`, `lags_incomplete`). `metrics` JSON holds `n, mae, rmse,
-bias, r2, obs_mean, skill_vs_persistence, coverage, mean_width`.
+bias, r2, obs_mean, gain_vs_persistence, coverage, mean_width`.
 
 ## anomaly
 
@@ -92,7 +92,7 @@ Unique on `(sensor_id, measured_at, method)`.
 | Column | Meaning |
 |---|---|
 | kind | `environmental`, `measurement`, `model`, `data_quality` |
-| method | `robust_z_spike`, `stuck_value`, `gap`, `ratio_drift`, `isolation_forest`, `interval_miss_h1` |
+| method | `mad_z_spike`, `stuck_value`, `gap`, `ratio_drift`, `isolation_forest`, `interval_miss_h1` |
 | score | Method-specific size: MAD z for spikes, run length in hours for stuck values and gaps, ratio for drift, outlier score for the isolation forest, and for interval misses the distance outside the interval divided by the interval width |
 | detail | JSON with the evidence, e.g. neighbour median, gap length |
 
