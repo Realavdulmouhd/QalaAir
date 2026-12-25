@@ -43,7 +43,7 @@ def metrics(y, yhat, lo=None, hi=None, ref_mae: float | None = None) -> dict:
         "obs_mean": float(y.mean()),
     }
     if ref_mae:
-        scores["skill_vs_persistence"] = 1 - mae / ref_mae
+        scores["gain_vs_persistence"] = 1 - mae / ref_mae
     if lo is not None and hi is not None:
         lo, hi = np.asarray(lo, float)[ok], np.asarray(hi, float)[ok]
         scores["coverage"] = float(np.mean((y >= lo) & (y <= hi)))

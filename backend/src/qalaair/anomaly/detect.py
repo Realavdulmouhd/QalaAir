@@ -9,7 +9,7 @@ Four kinds, never merged:
                  spike neighbours did not see (local source or fault; the data cannot tell)
 
 A spike with no neighbour data is NOT called pollution and NOT called a fault: it is a
-data_quality item for review.
+data_quality item for a person to check.
 """
 
 from collections import defaultdict
@@ -112,7 +112,7 @@ def classify_spike(value: float, hour, neigh_values: list[float]) -> tuple[str, 
     if med >= 0.5 * value:
         return "environmental", {**detail, "reason": "corroborated_by_neighbours"}
     # Neighbours did not see it: a very local source (a stove, a fire, traffic) or a sensor fault.
-    # The data cannot tell which, so it goes to review rather than being called either.
+    # The data cannot tell which, so it goes to a person to check rather than being called either.
     return "data_quality", {**detail, "reason": "isolated_spike_local_source_or_fault"}
 
 
@@ -134,7 +134,7 @@ def run_detection(s: Session) -> dict:
                     sensor_id=int(sid),
                     measured_at=hour,
                     kind=kind,
-                    method="robust_z_spike",
+                    method="mad_z_spike",
                     score=float(z[hour]),
                     detail={**detail, "value": round(float(x[hour]), 1)},
                 )
@@ -219,7 +219,7 @@ def _ratio_drift(wide: pd.DataFrame, sensors: pd.DataFrame) -> list[dict]:
 
 def _isolation_forest(wide: pd.DataFrame, sensors: pd.DataFrame) -> list[dict]:
     """Multivariate screen on the low-cost network: value, hourly change, ratio to network median.
-    Output is a review queue (data_quality), not a verdict."""
+    Output is a list to check by hand (data_quality), not a verdict."""
     lc = [c for c in sensors[sensors.sensor_class == "low_cost"].sensor_id if c in wide]
     if len(lc) < 5:
         return []

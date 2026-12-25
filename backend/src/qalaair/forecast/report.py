@@ -53,14 +53,14 @@ def render(rep: dict) -> str:
             "",
             f"## Test results, {h}-day lead",
             "",
-            "| Model | n | MAE | RMSE | R² | Bias | Skill vs persistence | Interval hit rate | Mean width |",
+            "| Model | n | MAE | RMSE | R² | Bias | Gain over persistence | Interval hit rate | Mean width |",
             "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
         for name, m in rep["models"].items():
             a = m["by_horizon"][h]["all"]
             lines.append(
                 f"| {LABEL.get(name, name)} | {a['n']} | {f(a['mae'])} | {f(a['rmse'])} | {f(a.get('r2'))} | "
-                f"{f(a['bias'])} | {f(a.get('skill_vs_persistence', 0) * 100, 1)}% | "
+                f"{f(a['bias'])} | {f(a.get('gain_vs_persistence', 0) * 100, 1)}% | "
                 f"{f(a['coverage'] * 100, 1)}% | {f(a['mean_width'], 1)} |"
             )
     lines += [

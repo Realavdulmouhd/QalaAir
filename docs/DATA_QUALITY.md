@@ -91,11 +91,11 @@ kinds, so a failing sensor is never reported as a pollution event.
 
 | Method | Rule | Kind |
 |---|---|---|
-| `robust_z_spike` | Value > 50 µg/m³ and MAD z > 6 against the prior 72 hours (median and MAD, current hour excluded) | See below |
+| `mad_z_spike` | Value > 50 µg/m³ and MAD z > 6 against the prior 72 hours (median and MAD, current hour excluded) | See below |
 | `stuck_value` | Same non-zero value for 12+ hours (reference) or 6+ hours (low-cost) | measurement |
 | `gap` | 6+ hours with no reading | data_quality |
 | `ratio_drift` | Monthly median ratio of a low-cost sensor to the reference (hours with reference ≥ 10 µg/m³, months with 72+ paired hours) differs from that sensor's typical monthly ratio by more than ×1.5 either way | measurement |
-| `isolation_forest` | Isolation Forest on log value, hourly change and log ratio to the network median, low-cost sensors only, contamination 0.1%. A review queue, not a verdict | data_quality |
+| `isolation_forest` | Isolation Forest on log value, hourly change and log ratio to the network median, low-cost sensors only, contamination 0.1%. A list to check by hand, not a verdict | data_quality |
 | `interval_miss_h1` | Observed daily mean outside the 1-day interval of the latest LightGBM version by more than the interval's width. Score: distance outside the interval ÷ interval width | model |
 
 A spike is classed by its neighbours within 5 km:
@@ -110,14 +110,61 @@ A spike is classed by its neighbours within 5 km:
 | Kind | Method | Count |
 |---|---|---:|
 | data_quality | gap | 2,351 |
-| data_quality | robust_z_spike | 995 |
+| data_quality | mad_z_spike | 995 |
 | data_quality | isolation_forest | 247 |
-| environmental | robust_z_spike | 1,085 |
+| environmental | mad_z_spike | 1,085 |
 | measurement | ratio_drift | 33 |
 | model | interval_miss_h1 | 1 |
 
 Before the fault-day rule, the detector found 1,625 data-quality spikes; 630 of them were the
 in-between readings of failing units.
+
+## 5. Data flags (`anomaly/flags.py`)
+
+Flags mark single hours for a person to check. They never edit, drop or replace a value, and
+they never feed the quality flag above. The rules run in the backend with
+`qalaair detect-anomalies`, and the API serves them with their thresholds, so the methodology page and
+this table come from the same constants.
+
+| Rule | Fires when | Threshold |
+|---|---|---|
+| `spike` | The hour is far above the same hour on the previous days | MAD z score above 5, against the same hour on the 7 days before, with at least 4 of them present |
+| `flatline` | The sensor repeats one value | 6 or more consecutive hours with the same value |
+| `impossible` | The value cannot be real | Negative, or PM2.5 above PM10 at the same station and hour by more than 5 µg/m³ |
+| `divergence` | One station leaves the rest of the network | MAD z score above 3 from the network median, for 3 or more consecutive hours, with at least 3 stations reporting |
+
+The MAD z score is (value minus median) divided by 1.4826 × MAD + 1 µg/m³. The factor makes the
+MAD match a standard deviation for normal data; the 1 µg/m³ keeps a week of near-identical
+readings from turning a small change into a large score.
+
+Totals in the current database, by rule and station class:
+
+| Rule | Class | Flagged hours | Stations | First | Last |
+|---|---|---:|---:|---|---|
+| spike | reference | 1,001 | 1 | 2020-04-14 | 2025-11-12 |
+| spike | low-cost | 11,434 | 182 | 2024-04-29 | 2026-12-23 |
+| flatline | reference | 12 | 1 | 2024-04-30 | 2024-12-19 |
+| flatline | low-cost | 3,864 | 35 | 2024-04-26 | 2026-12-23 |
+| impossible | reference | 57 | 1 | 2020-04-09 | 2024-10-17 |
+| divergence | reference | 647 | 1 | 2024-05-06 | 2025-11-12 |
+| divergence | low-cost | 5,831 | 88 | 2024-04-26 | 2026-12-23 |
+
+Dates are UTC. Low-cost sensors flag far more often: they are uncorrected and many of them
+drift, which is what the rules are for.
+
+## Freshness
+
+One constant in `api/app.py` labels every value by the age of its newest reading:
+
+| Label | Age of the newest reading |
+|---|---|
+| Live | under 2 hours |
+| Delayed | 2 to 6 hours |
+| Stale | over 6 hours |
+| No data | no reading at all |
+
+The site shows the label and the age next to every number, and the methodology page prints the
+same table from the API. A stale value is never shown without its age.
 
 ## Completeness
 

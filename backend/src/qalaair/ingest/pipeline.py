@@ -7,8 +7,9 @@ the new raw value replaces the old one. The ingestion_run row records which run 
 
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
+import httpx
 import structlog
 from sqlalchemy import func, literal_column, select, text, tuple_
 from sqlalchemy.dialects.postgresql import insert
@@ -26,7 +27,7 @@ from qalaair.models import (
 )
 from qalaair.quality.context import flag_fault_days
 from qalaair.quality.rules import assess
-from qalaair.sources import ghcnh, openaq_archive
+from qalaair.sources import ghcnh, openaq_api, openaq_archive
 from qalaair.sources.http import make_client
 
 log = structlog.get_logger()
@@ -193,25 +194,129 @@ def _store_openaq(s: Session, cand: StationCandidate, parsed: list, run: Ingesti
                 sensor = sensors[row.sensor_id] = _get_or_create_sensor(
                     s, station, row.sensor_id, row.parameter, row.unit
                 )
-            q = assess(row.parameter, row.value, row.reject_reason)
-            batch.append(
-                dict(
-                    sensor_id=sensor.id,
-                    measured_at=row.measured_at,
-                    value=row.value,
-                    unit=row.unit,
-                    raw_value=row.raw_value[:64],
-                    raw_unit=row.raw_unit[:32],
-                    raw_timestamp=row.raw_timestamp[:40],
-                    quality_flag=q.flag,
-                    quality_reasons=list(q.reasons),
-                    ingestion_run_id=run.id,
-                )
-            )
+            batch.append(_measurement_row(sensor, row, run))
             if len(batch) >= 5000:
                 upsert_measurements(s, batch, run)
                 batch = []
     upsert_measurements(s, batch, run)
+
+
+def _measurement_row(sensor: Sensor, row: openaq_archive.ParsedRow, run: IngestionRun) -> dict:
+    q = assess(row.parameter, row.value, row.reject_reason)
+    return dict(
+        sensor_id=sensor.id,
+        measured_at=row.measured_at,
+        value=row.value,
+        unit=row.unit,
+        raw_value=row.raw_value[:64],
+        raw_unit=row.raw_unit[:32],
+        raw_timestamp=row.raw_timestamp[:40],
+        quality_flag=q.flag,
+        quality_reasons=list(q.reasons),
+        ingestion_run_id=run.id,
+    )
+
+
+def _openaq_station(s: Session, loc: openaq_api.LiveLocation, cand: StationCandidate) -> Station:
+    """The archive and the API describe the same OpenAQ location, so both paths share one station."""
+    st = s.scalar(
+        select(Station).where(
+            Station.source_id.in_((openaq_archive.SOURCE_ID, openaq_api.SOURCE_ID)),
+            Station.source_station_id == loc.location_id,
+        )
+    )
+    if st is None:
+        st = _get_or_create_station(
+            s,
+            source_id=openaq_api.SOURCE_ID,
+            source_station_id=loc.location_id,
+            name=loc.name,
+            provider=loc.provider[:100],
+            sensor_class=cand.sensor_class,
+            lat=loc.lat,
+            lon=loc.lon,
+            elevation_m=None,
+            meta={},
+        )
+    # The API states provider, owner and monitor status itself, so the claim from the candidate list
+    # is replaced and kept only for the record.
+    st.provider = loc.provider[:100]
+    st.sensor_class = "reference" if loc.is_monitor else "low_cost"
+    st.meta = {
+        **(st.meta or {}),
+        "provider_verified": True,
+        "provider_claimed": cand.provider_claimed,
+        "owner": loc.owner,
+        "is_monitor": loc.is_monitor,
+    }
+    s.flush()
+    return st
+
+
+def ingest_openaq_live(
+    s: Session, candidates: Iterable[StationCandidate], now: datetime | None = None, sleep=None
+) -> IngestionRun:
+    cfg = get_settings()
+    now = now or datetime.now(UTC)
+    seed_sources(s)
+    cands = list(candidates)
+    run = _start_run(s, openaq_api.SOURCE_ID, {"until": now.isoformat(), "locations": [c.location_id for c in cands]})
+    s.commit()
+    try:
+        if not cfg.openaq_api_key.get_secret_value():
+            raise RuntimeError("QALAAIR_OPENAQ_API_KEY is not set")
+        with make_client() as client:
+            api = openaq_api.OpenAQClient(client, cfg.openaq_api_base, cfg.openaq_api_key, sleep=sleep)
+            for cand in cands:
+                run.files_seen += 1
+                try:
+                    _ingest_live_location(s, api, cand, now, cfg.live_lookback_days, run)
+                except (openaq_api.MissingField, openaq_api.RateLimited, httpx.HTTPStatusError) as e:
+                    s.rollback()
+                    s.add(run)
+                    run.files_failed += 1
+                    log.warning("live_location_failed", location=cand.location_id, error=str(e)[:300])
+                s.commit()
+        _finish(run)
+    except Exception as e:  # noqa: BLE001 - record any failure on the run row, then continue
+        s.rollback()
+        _finish(run, str(e))
+        s.add(run)
+    s.commit()
+    flag_fault_days(s)
+    refresh_stats(s)
+    return run
+
+
+def _ingest_live_location(s, api, cand: StationCandidate, now: datetime, lookback_days: int, run) -> None:
+    loc = api.location(cand.location_id)
+    if not in_study_area(loc.lat, loc.lon):
+        log.warning("live_location_outside_area", location=cand.location_id)
+        return
+    station = _openaq_station(s, loc, cand)
+    floor = now - timedelta(days=lookback_days)
+    for live_sensor in loc.sensors:
+        sensor = _get_or_create_sensor(
+            s,
+            station,
+            live_sensor.sensor_id,
+            live_sensor.parameter,
+            openaq_archive.CANONICAL_UNIT[live_sensor.parameter],
+        )
+        last = s.scalar(select(func.max(Measurement.measured_at)).where(Measurement.sensor_id == sensor.id))
+        since = max(last, floor) if last else floor
+        if since >= now:
+            continue
+        batch = []
+        for item in api.measurements(live_sensor.sensor_id, since, now):
+            row = openaq_api.parse_measurement(item, loc, live_sensor)
+            run.rows_read += 1
+            if row.measured_at is None:
+                run.rows_rejected += 1
+                continue
+            batch.append(_measurement_row(sensor, row, run))
+        upsert_measurements(s, batch, run)
+    log.info("live_location_done", location=cand.location_id, inserted=run.rows_inserted)
 
 
 def ingest_ghcnh(s: Session, station_code: str, years: Iterable[int]) -> IngestionRun:
