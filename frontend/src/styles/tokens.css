@@ -1,0 +1,131 @@
+/* QalaAir design tokens. Every colour the site uses is defined here, once per mode.
+   scripts/check-palette.mjs reads this file and fails the build if a text or mark pair falls
+   below WCAG AA, or if the series colours stop being distinct for colour-blind readers. */
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/fonts/ibm-plex-sans-var.woff2") format("woff2");
+  font-weight: 400 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibm-plex-mono-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibm-plex-mono-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #F7F6F2;
+  --surface: #EEEDE8;
+  --raised: #FFFFFF;
+  --line: #D9D7CF;
+  --text: #17201C;
+  --muted: #56625C;
+  --primary: #1E4D3B;
+  --secondary: #1C7470;
+  --accent: #2E6DAE;
+  /* Darker than the brief's #A86A12, which reached only 3.78:1 as text on the surface colour. */
+  --warning: #94600F;
+  --critical: #A3322B;
+  /* Chart series in fixed order. The three brand inks sit too close together to tell apart as
+     lines, so the low-cost median gets a neutral and, in dark mode, the forecast a lighter blue. */
+  --series-ref: #1E4D3B;
+  --series-fc: #2E6DAE;
+  --series-low: #7F8984;
+  /* The 80% interval band: the forecast colour at low opacity over the plot background. */
+  --band: rgb(46 109 174 / 0.16);
+  /* Sequential ramp for PM levels in heat grids, low to high. */
+  --ramp-0: #EDEAD9;
+  --ramp-1: #E3CF96;
+  --ramp-2: #D4A24F;
+  --ramp-3: #B86A2C;
+  --ramp-4: #93322A;
+  --ramp-5: #561B17;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0E1412;
+  --surface: #151D1A;
+  --raised: #1B2521;
+  --line: #2A3631;
+  --text: #E6EBE8;
+  --muted: #9BA9A2;
+  --primary: #5FA884;
+  --secondary: #4FB3AC;
+  --accent: #6FA7E0;
+  --warning: #E0A23C;
+  --critical: #E06A60;
+  --series-ref: #5FA884;
+  --series-fc: #C2D8F5;
+  --series-low: #646F6A;
+  --band: rgb(194 216 245 / 0.18);
+  --ramp-0: #26302B;
+  --ramp-1: #5A5230;
+  --ramp-2: #8C7035;
+  --ramp-3: #C08A3E;
+  --ramp-4: #E06A60;
+  --ramp-5: #F4B7AE;
+}
+
+:root {
+  /* US EPA AQI category colours, as published. Only in chips, legends and the scale bar, and
+     always next to the category name. */
+  --aqi-good: #00E400;
+  --aqi-moderate: #FFFF00;
+  --aqi-usg: #FF7E00;
+  --aqi-unhealthy: #FF0000;
+  --aqi-very: #8F3F97;
+  --aqi-hazardous: #7E0023;
+
+  --font-ui: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", Consolas, "Liberation Mono", monospace;
+
+  /* Type scale, px. Body is 16. Nothing on the site is set below 12. */
+  --t12: 12px;
+  --t13: 13px;
+  --t14: 14px;
+  --t16: 16px;
+  --t18: 18px;
+  --t22: 22px;
+  --t28: 28px;
+  --t36: 36px;
+  --t48: 48px;
+  --t64: 64px;
+
+  /* 4 px grid */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+  --s9: 96px;
+
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --hairline: 1px;
+  --content: 1280px;
+  --gutter: 24px;
+  --measure: 68ch;
+  --motion: 200ms;
+  /* Floating panels over the map are the only things with a shadow. */
+  --float-shadow: 0 4px 16px rgb(0 0 0 / 0.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion: 0ms; }
+}
