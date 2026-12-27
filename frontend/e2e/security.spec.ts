@@ -25,7 +25,7 @@ test("pages carry a per-request nonce CSP with no inline script allowance", asyn
   expect(directives(b.headers()["content-security-policy"])["script-src"]).not.toContain(nonce);
   // Every script tag in the page carries that nonce.
   const html = await a.text();
-  const scripts = html.match(/<script\b[^>]*>/g) ?? [];
+  const scripts = html.match(/<script\b[^>]*>/gi) ?? [];
   expect(scripts.length).toBeGreaterThan(0);
   for (const tag of scripts) expect(tag).toContain(`nonce="${nonce!.slice(7, -1)}"`);
   expect(a.headers()["x-content-type-options"]).toBe("nosniff");
