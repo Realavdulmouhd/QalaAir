@@ -74,12 +74,12 @@ their absolute values. The interval is `expm1(log1p(ŷ) ± q)`, clipped at zero.
 space makes intervals wider on polluted days, as the errors are.
 
 Split conformal guarantees coverage on average only if calibration and test errors are
-exchangeable. They are not across seasons: test coverage is 84% to 89% overall but 64% to 73%
+exchangeable. They are not across seasons: test coverage is 84% to 89% overall but 61% to 73%
 in December to February. A season-conditional calibration is on the roadmap.
 
 ## Metrics
 
-MAE, RMSE, bias, R², skill against persistence (`1 - MAE/MAE_persistence`), interval hit rate
+MAE, RMSE, bias, R², gain over persistence (`1 - MAE/MAE_persistence`), interval hit rate
 and mean width. Reported for each horizon, season, and for days with complete or incomplete
 input history.
 
@@ -95,6 +95,13 @@ multiple threads and differs in about the 14th digit).
 
 ## Operational forecasts
 
-Not issued. `/api/v1/forecast/latest` checks the age of the newest reference reading and returns
-`status: unavailable` with the reason when it is more than 30 hours old. The newest reading
-held is from November 2025. The UI shows backtests only, labelled as such.
+`qalaair issue-forecast` issues one only when the newest valid reference reading is under 36
+hours old. It uses, for each lead, the model chosen on validation, with the interval from the
+same calibration as the backtest, and stores the rows as `kind = operational` with the model
+version and the interval level. Running it again on the same day replaces that day's rows. If the
+issue day itself has no valid daily mean, it stores nothing and reports `no_issue_day`.
+
+`/api/v1/forecast/latest` checks the age again and returns `status: unavailable` with the reason
+when the input is 36 hours old or more. The Forecast page shows an issued forecast in a dashed
+frame with a "modelled" tag, apart from measurements; otherwise it says "No forecast is issued."
+The newest reference reading held is from 14 November 2025, so today it says that.
