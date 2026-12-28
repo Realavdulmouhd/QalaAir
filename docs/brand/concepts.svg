@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" role="img" aria-labelledby="title desc">
+<title id="title">QalaAir logo concepts, ranked</title>
+<desc id="desc">Three marks drawn on the same 48-unit grid: basin, ranked first and built; airflow over contour, second; observatory lens, third.</desc>
+<style>
+  text { font-family: "IBM Plex Sans", "Segoe UI", Arial, sans-serif; fill: #17201C; }
+  .rank { font-family: "IBM Plex Mono", Consolas, monospace; font-size: 13px; letter-spacing: 1.5px; fill: #56625C; }
+  .name { font-size: 22px; font-weight: 600; }
+  .note { font-size: 14px; fill: #56625C; }
+  .grid { fill: none; stroke: #D9D7CF; stroke-width: 0.25; }
+  .ink { fill: none; stroke: #1E4D3B; stroke-width: 4; stroke-linejoin: miter; stroke-linecap: butt; }
+  .air { fill: none; stroke: #1C7470; stroke-width: 4; stroke-linejoin: miter; stroke-linecap: butt; }
+</style>
+<rect width="1200" height="560" fill="#F7F6F2"/>
+<defs>
+  <pattern id="g" width="4" height="4" patternUnits="userSpaceOnUse"><path class="grid" d="M4 0H0V4"/></pattern>
+</defs>
+
+<g transform="translate(48 48)">
+  <text class="rank" x="0" y="0">1 · BUILT</text>
+  <g transform="translate(0 24) scale(6)">
+    <rect width="48" height="48" fill="url(#g)"/>
+    <path class="ink" d="M3 21L15 35H29L37 13L45 25"/>
+    <path class="air" d="M14 27H27"/>
+  </g>
+  <text class="name" x="0" y="340">Basin</text>
+  <text class="note" x="0" y="368">Almaty sits in a basin under the Zailiysky Alatau.</text>
+  <text class="note" x="0" y="390">In winter the air over the floor stays put; the line</text>
+  <text class="note" x="0" y="412">inside the basin is that layer. Drawn as a cross</text>
+  <text class="note" x="0" y="434">section: low slope, city floor, ridge and peak.</text>
+  <text class="note" x="0" y="464">Two strokes at 16 px. Only this one names the place</text>
+  <text class="note" x="0" y="486">and the problem at once.</text>
+</g>
+
+<g transform="translate(436 48)">
+  <text class="rank" x="0" y="0">2</text>
+  <g transform="translate(0 24) scale(6)">
+    <rect width="48" height="48" fill="url(#g)"/>
+    <path class="ink" d="M4 40L14 30L22 34L32 22L44 32"/>
+    <path class="ink" d="M10 44L18 38L24 40L32 32L40 38"/>
+    <path class="air" d="M4 16H20L26 12H44"/>
+  </g>
+  <text class="name" x="0" y="340">Airflow over contour</text>
+  <text class="note" x="0" y="368">Contour lines of the slopes, with a wind line</text>
+  <text class="note" x="0" y="390">crossing above them. Reads as terrain and wind,</text>
+  <text class="note" x="0" y="412">but the three lines merge below 24 px, and wind</text>
+  <text class="note" x="0" y="434">over a ridge says little about trapped air.</text>
+</g>
+
+<g transform="translate(824 48)">
+  <text class="rank" x="0" y="0">3</text>
+  <g transform="translate(0 24) scale(6)">
+    <rect width="48" height="48" fill="url(#g)"/>
+    <path class="ink" d="M24 4L38 10L44 24L38 38L24 44L10 38L4 24L10 10Z"/>
+    <path class="air" d="M24 12V18M24 30V36M12 24H18M30 24H36"/>
+  </g>
+  <text class="name" x="0" y="340">Observatory lens</text>
+  <text class="note" x="0" y="368">An eight-sided aperture with a reticle, for</text>
+  <text class="note" x="0" y="390">measurement. Clear at every size, but it could</text>
+  <text class="note" x="0" y="412">belong to any instrument maker and says nothing</text>
+  <text class="note" x="0" y="434">about Almaty or air.</text>
+</g>
+</svg>

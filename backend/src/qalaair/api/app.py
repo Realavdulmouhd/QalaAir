@@ -1,5 +1,7 @@
 """Public read-only API. Every response that carries data also carries its source and age."""
 
+import csv
+import io
 import json
 import time
 from collections.abc import Iterator
@@ -10,6 +12,7 @@ from typing import Annotated, Literal
 import pandas as pd
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -17,8 +20,8 @@ from qalaair.analysis.aqi import WHO_2021, nowcast_pm, pm25_aqi
 from qalaair.analysis.weather import associations
 from qalaair.api.security import RateLimit, SecurityHeaders
 from qalaair.config import get_settings
-from qalaair.db import session_factory
-from qalaair.forecast.features import daily_means, load_hourly, load_weather_daily
+from qalaair.db import make_sessions
+from qalaair.forecast.features import MIN_HOURS_PER_DAY, daily_means, load_hourly, load_weather_daily
 from qalaair.sources.openaq_archive import CANONICAL_UNIT
 
 settings = get_settings()
@@ -46,11 +49,18 @@ app.add_middleware(
 app.add_middleware(SecurityHeaders)
 
 REFERENCE_STATION = "8876"
-LIVE_H, DELAYED_H = 3, 48
+# Freshness of a reading: live under 2 hours, delayed from 2 to 6 hours, stale after that. The
+# methodology page reads these through /api/v1/meta, so the site states the same numbers.
+LIVE_H, DELAYED_H = 2, 6
+FORECAST_MAX_INPUT_AGE_H = 36
+CSV_MAX_DAYS = 400
+DIURNAL_MIN_HOURS = 20
+# A spreadsheet runs a cell that starts with one of these as a formula (OWASP "CSV injection").
+CSV_FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 
 
 def db() -> Iterator[Session]:
-    s = session_factory()()
+    s = make_sessions()()
     try:
         yield s
     finally:
@@ -67,12 +77,17 @@ def now_utc() -> datetime:
 Now = Annotated[datetime, Depends(now_utc)]
 
 
+def utc_iso(ts: datetime | None) -> str | None:
+    """ISO text in UTC. psycopg returns timestamptz in the connection's time zone, so never trust it."""
+    return ts.astimezone(UTC).isoformat() if ts else None
+
+
 def freshness(last: datetime | None, now: datetime) -> dict:
     if last is None:
         return {"status": "no_data", "last_observation_utc": None, "age_hours": None}
     age = (now - last).total_seconds() / 3600
-    status = "live" if age <= LIVE_H else "delayed" if age <= DELAYED_H else "stale"
-    return {"status": status, "last_observation_utc": last.isoformat(), "age_hours": round(age, 1)}
+    status = "live" if age < LIVE_H else "delayed" if age <= DELAYED_H else "stale"
+    return {"status": status, "last_observation_utc": utc_iso(last), "age_hours": round(age, 1)}
 
 
 _cache: dict[str, tuple[float, object]] = {}
@@ -110,7 +125,9 @@ def health(s: DB, now: Now):
     return {
         "database": "ok" if db_ok else "unavailable",
         "checked_at": now.isoformat(),
-        "last_ingestion": [dict(r) for r in runs],
+        "last_ingestion": [
+            {**dict(r), "started_at": utc_iso(r["started_at"]), "finished_at": utc_iso(r["finished_at"])} for r in runs
+        ],
     }
 
 
@@ -188,10 +205,10 @@ def stations(s: DB, now: Now, sensor_class: Literal["reference", "low_cost", "we
                     "provider_verified": (r["meta"] or {}).get("provider_verified", r["sensor_class"] == "weather"),
                     "elevation_m": r["elevation_m"],
                     "observations": r["n_obs"],
-                    "first_observation_utc": r["first_at"].isoformat() if r["first_at"] else None,
+                    "first_observation_utc": utc_iso(r["first_at"]),
                     "last_value": r["last_value"],
                     "freshness": freshness(r["last_at"], now),
-                    "last_reading_utc": r["last_reading_at"].isoformat() if r["last_reading_at"] else None,
+                    "last_reading_utc": utc_iso(r["last_reading_at"]),
                 },
             }
         )
@@ -315,7 +332,7 @@ def overview(s: DB, now: Now):
         from measurement m join sensor se on se.id = m.sensor_id
         where se.station_id = :id and se.parameter = 'pm25' and m.quality_flag <> 'invalid'
           and m.measured_at > (select max(ss.last_valid_at) from sensor_stats ss join sensor s2 on s2.id = ss.sensor_id
-                               where s2.station_id = :id) - interval '24 hours'
+                               where s2.station_id = :id) - interval '48 hours'
         group by 1 order by 1 desc
         """
         ),
@@ -332,7 +349,7 @@ def overview(s: DB, now: Now):
             text(
                 """
         select count(*) as stations,
-               count(*) filter (where last_at > :now - interval '3 hours') as live,
+               count(*) filter (where last_at > :now - make_interval(hours => :live)) as live,
                count(*) filter (where last_at > :now - interval '48 hours') as within_48h,
                max(last_at) as newest
         from (select st.id, max(ss.last_valid_at) as last_at
@@ -340,7 +357,7 @@ def overview(s: DB, now: Now):
               where st.sensor_class = 'low_cost' group by st.id) x
         """
             ),
-            {"now": now},
+            {"now": now, "live": LIVE_H},
         )
         .mappings()
         .first()
@@ -355,9 +372,9 @@ def overview(s: DB, now: Now):
             "aqi": aqi.__dict__ if aqi else None,
             "aqi_scale": "US EPA AQI for PM2.5, 2024 breakpoints (NowCast for the latest hour)",
             "is_current": fresh["status"] == "live",
-            "last_24h": [{"t_utc": h.isoformat(), "value": round(v, 1)} for h, v in reversed(hours)],
+            "last_48h": [{"t_utc": utc_iso(h), "value": round(v, 1)} for h, v in reversed(hours)],
         },
-        "network": {**dict(net), "newest": net["newest"].isoformat() if net["newest"] else None},
+        "network": {**dict(net), "newest": utc_iso(net["newest"])},
         "guidelines": {"who_2021": WHO_2021},
     }
 
@@ -432,7 +449,7 @@ def forecast_backtest(
 
 @app.get("/api/v1/forecast/latest")
 def forecast_latest(s: DB, now: Now):
-    """An operational forecast is only issued when the inputs are current. Otherwise say why."""
+    """The newest operational forecast, only while its inputs are current. Otherwise say why."""
     last = s.scalar(
         text(
             """select max(ss.last_valid_at) from sensor_stats ss join sensor se on se.id = ss.sensor_id
@@ -441,15 +458,227 @@ def forecast_latest(s: DB, now: Now):
         {"sid": REFERENCE_STATION},
     )
     fresh = freshness(last, now)
-    if fresh["status"] != "live" and (fresh["age_hours"] is None or fresh["age_hours"] > 30):
+    if fresh["age_hours"] is None or fresh["age_hours"] >= FORECAST_MAX_INPUT_AGE_H:
         return {
             "status": "unavailable",
-            "reason": "The reference monitor's most recent data is too old to forecast from. "
-            "The OpenAQ archive copy ends at the time shown; live data needs the OpenAQ API.",
+            "reason": f"The reference monitor's newest valid reading is more than {FORECAST_MAX_INPUT_AGE_H} hours "
+            "old, so no forecast is issued from it.",
+            "max_input_age_hours": FORECAST_MAX_INPUT_AGE_H,
             "freshness": fresh,
             "forecasts": [],
         }
-    return {"status": "not_implemented", "freshness": fresh, "forecasts": []}
+    rows = (
+        s.execute(
+            text(
+                """
+        select f.issued_for, f.target_day, f.horizon, f.value, f.lower, f.upper, f.interval_level,
+               mv.name as model, mv.id as model_version_id, mv.fingerprint
+        from forecast f join model_version mv on mv.id = f.model_version_id
+        join station st on st.id = f.station_id
+        where f.kind = 'operational' and st.source_station_id = :sid
+          and f.issued_for = (select max(f2.issued_for) from forecast f2 where f2.kind = 'operational'
+                              and f2.station_id = f.station_id)
+        order by f.horizon
+        """
+            ),
+            {"sid": REFERENCE_STATION},
+        )
+        .mappings()
+        .all()
+    )
+    return {
+        "status": "issued" if rows else "not_issued",
+        "kind": "operational",
+        "max_input_age_hours": FORECAST_MAX_INPUT_AGE_H,
+        "freshness": fresh,
+        "forecasts": [
+            {
+                "issued_for": _local_day(r["issued_for"]),
+                "target_day": _local_day(r["target_day"]),
+                "horizon_days": r["horizon"],
+                "forecast": round(r["value"], 1),
+                "lower": round(r["lower"], 1),
+                "upper": round(r["upper"], 1),
+                "interval_level": r["interval_level"],
+                "model": r["model"],
+                "model_version_id": r["model_version_id"],
+                "model_fingerprint": r["fingerprint"],
+            }
+            for r in rows
+        ],
+    }
+
+
+def _plain(value: object) -> str:
+    return str(value).translate({ord(","): ";", ord('"'): "'", ord("\r"): " ", ord("\n"): " "})
+
+
+def csv_cell(value: object) -> str:
+    cell = "" if value is None else str(value)
+    return "'" + cell if cell.startswith(CSV_FORMULA_START) else cell
+
+
+@app.get("/api/v1/stations/{station_id}/readings.csv")
+def station_readings_csv(
+    s: DB,
+    station_id: int,
+    start: datetime,
+    end: datetime,
+    parameter: Literal["pm25", "pm10", "no2", "o3", "so2", "co"] = "pm25",
+):
+    start = start if start.tzinfo else start.replace(tzinfo=UTC)
+    end = end if end.tzinfo else end.replace(tzinfo=UTC)
+    if start >= end or end - start > timedelta(days=CSV_MAX_DAYS):
+        raise HTTPException(422, f"range must be positive and at most {CSV_MAX_DAYS} days")
+    station = (
+        s.execute(
+            text(
+                """select st.id, st.name, st.provider, st.source_station_id, ds.name as source, ds.url, ds.license,
+                          ds.attribution
+                   from station st join data_source ds on ds.id = st.source_id where st.id = :id"""
+            ),
+            {"id": station_id},
+        )
+        .mappings()
+        .first()
+    )
+    if station is None:
+        raise HTTPException(404, "unknown station")
+    rows = s.execute(
+        text(
+            """
+        select m.measured_at, m.value, m.unit, m.raw_value, m.raw_unit, m.raw_timestamp, m.quality_flag,
+               m.quality_reasons, r.source_id
+        from measurement m join sensor se on se.id = m.sensor_id join ingestion_run r on r.id = m.ingestion_run_id
+        where se.station_id = :id and se.parameter = :p and m.measured_at > :a and m.measured_at <= :b
+        order by m.measured_at
+        """
+        ),
+        {"id": station_id, "p": parameter, "a": start, "b": end},
+    ).all()
+    buf = io.StringIO()
+    # Header lines start with "#" so pandas (comment="#") and R skip them. They hold no comma or
+    # quote, so no reader splits them into cells.
+    for line in (
+        f"# QalaAir readings: station {_plain(station['name'])} (QalaAir id {station['id']}; "
+        f"source id {_plain(station['source_station_id'])}); provider {_plain(station['provider'])}",
+        f"# Source: {_plain(station['source'])} {_plain(station['url'])} - {_plain(station['attribution'])}",
+        f"# Licence: {_plain(station['license'])}",
+        f"# Units: value in {CANONICAL_UNIT[parameter]} after normalisation; raw_value in raw_unit as the "
+        "source sent it",
+        "# Times: measured_at_utc is UTC; raw_timestamp is as the source sent it",
+        f"# Range: {start.isoformat()} to {end.isoformat()}; missing hours have no row",
+    ):
+        buf.write(line + "\n")
+    out = csv.writer(buf, lineterminator="\n")
+    out.writerow(
+        [
+            "measured_at_utc",
+            "parameter",
+            "value",
+            "unit",
+            "raw_value",
+            "raw_unit",
+            "raw_timestamp",
+            "quality_flag",
+            "quality_reasons",
+            "ingested_from",
+        ]
+    )
+    for r in rows:
+        out.writerow(
+            csv_cell(v)
+            for v in (
+                utc_iso(r.measured_at),
+                parameter,
+                r.value,
+                r.unit,
+                r.raw_value,
+                r.raw_unit,
+                r.raw_timestamp,
+                r.quality_flag,
+                ";".join(r.quality_reasons or []),
+                r.source_id,
+            )
+        )
+    name = f"qalaair-station-{station_id}-{parameter}-{start.date()}-{end.date()}.csv"
+    return Response(
+        buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+@app.get("/api/v1/history/daily")
+def history_daily(s: DB):
+    """Every local day of the reference record, with its mean only where the day is complete enough."""
+
+    def compute():
+        daily = daily_means(load_hourly(s, REFERENCE_STATION))
+        return {
+            "station": REFERENCE_STATION,
+            "unit": "ug/m3",
+            "min_valid_hours": MIN_HOURS_PER_DAY,
+            "timezone": "Asia/Almaty",
+            "days": [
+                {
+                    "day": d.date().isoformat(),
+                    "mean": None if pd.isna(r.y) else round(float(r.y), 1),
+                    "valid_hours": int(r.n_hours),
+                }
+                for d, r in daily.iterrows()
+            ],
+        }
+
+    return cached("history_daily", 600, compute)
+
+
+@app.get("/api/v1/history/hour-by-month")
+def history_hour_by_month(s: DB):
+    """Median PM2.5 for each calendar month and local hour, across all years of the reference record."""
+
+    def compute():
+        rows = (
+            s.execute(
+                text(
+                    """
+            select extract(month from m.measured_at at time zone 'Asia/Almaty')::int as month,
+                   extract(hour from m.measured_at at time zone 'Asia/Almaty')::int as hour,
+                   percentile_cont(0.5) within group (order by greatest(m.value, 0)) as median,
+                   count(*) as n
+            from measurement m join sensor se on se.id = m.sensor_id join station st on st.id = se.station_id
+            where st.source_station_id = :sid and se.parameter = 'pm25' and m.quality_flag <> 'invalid'
+            group by 1, 2 order by 1, 2
+            """
+                ),
+                {"sid": REFERENCE_STATION},
+            )
+            .mappings()
+            .all()
+        )
+        found = {(r["month"], r["hour"]): r for r in rows}
+        cells = []
+        for month in range(1, 13):
+            for hour in range(24):
+                r = found.get((month, hour))
+                n = int(r["n"]) if r else 0
+                cells.append(
+                    {
+                        "month": month,
+                        "hour": hour,
+                        "valid_hours": n,
+                        "median": round(float(r["median"]), 1) if r and n >= DIURNAL_MIN_HOURS else None,
+                    }
+                )
+        return {
+            "station": REFERENCE_STATION,
+            "unit": "ug/m3",
+            "timezone": "Asia/Almaty",
+            "min_valid_hours": DIURNAL_MIN_HOURS,
+            "cells": cells,
+        }
+
+    return cached("history_hour_by_month", 600, compute)
 
 
 @app.get("/api/v1/analysis/weather")
@@ -498,7 +727,7 @@ def anomalies(
     )
     return {
         "summary": [dict(r) for r in summary],
-        "items": [{**dict(r), "measured_at": r["measured_at"].isoformat()} for r in rows],
+        "items": [{**dict(r), "measured_at": utc_iso(r["measured_at"])} for r in rows],
     }
 
 
@@ -550,8 +779,8 @@ def quality(s: DB, now: Now):
                         "hours_with_data",
                     )
                 },
-                "first_utc": r["first_at"].isoformat(),
-                "last_utc": r["last_at"].isoformat(),
+                "first_utc": utc_iso(r["first_at"]),
+                "last_utc": utc_iso(r["last_at"]),
                 "hourly_completeness": round(r["hours_with_data"] / span_h, 3),
                 "freshness": freshness(r["last_valid_at"], now),
             }
@@ -561,9 +790,13 @@ def quality(s: DB, now: Now):
         "runs": [
             {
                 **dict(r),
-                "started_at": r["started_at"].isoformat(),
-                "finished_at": r["finished_at"].isoformat() if r["finished_at"] else None,
+                "started_at": utc_iso(r["started_at"]),
+                "finished_at": utc_iso(r["finished_at"]),
             }
             for r in runs
         ],
     }
+
+
+# The dashboard endpoints register themselves on `app`; imported last because they use it.
+import qalaair.api.dashboard  # noqa: E402, F401

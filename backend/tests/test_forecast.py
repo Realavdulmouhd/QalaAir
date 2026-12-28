@@ -64,7 +64,7 @@ def test_conformal_interval_reaches_level_on_exchangeable_data():
 def test_metrics_basic():
     m = metrics([1, 2, 3], [1, 2, 4], ref_mae=1.0)
     assert m["mae"] == pytest.approx(1 / 3)
-    assert m["skill_vs_persistence"] == pytest.approx(2 / 3)
+    assert m["gain_vs_persistence"] == pytest.approx(2 / 3)
     assert metrics([np.nan], [1])["n"] == 0
 
 

@@ -9,10 +9,11 @@ microservices. Batch jobs run from the same codebase as the API through the `qal
 flowchart LR
     subgraph Public sources
         OA[(OpenAQ archive<br/>S3, daily csv.gz)]
+        OQ[(OpenAQ API v3<br/>hourly, needs a key)]
         GH[(NOAA GHCNh<br/>S3, yearly parquet)]
     end
     subgraph backend [Python backend]
-        CLI[qalaair CLI<br/>ingest / forecast / detect]
+        CLI[qalaair CLI<br/>ingest / ingest-live / forecast<br/>issue-forecast / detect]
         API[FastAPI<br/>/api/v1]
     end
     DB[(PostgreSQL 16<br/>+ PostGIS 3.4)]
@@ -21,6 +22,7 @@ flowchart LR
     BR[Browser]
 
     OA -->|httpx, retries| CLI
+    OQ -->|X-API-Key header,<br/>waits on 429| CLI
     GH -->|httpx, retries| CLI
     CLI --> DB
     CLI --> ART
@@ -28,13 +30,21 @@ flowchart LR
     ART --> API
     API -->|server-side fetch| WEB
     WEB --> BR
+    BR -->|health, CSV only| RL[Next.js relay<br/>/api/v1]
+    RL --> API
 ```
 
-The browser never calls the backend or any data provider. Next.js server components fetch from
-the API on the server (`frontend/src/lib/api.ts` is marked `server-only`), so API keys and the
-backend address never reach the client. The only browser-side fetch is the map basemap
-(`tiles.openfreemap.org`), and the map draws stations on a blank background when that host is
-unreachable.
+The browser never calls a data provider. Next.js server components fetch from the API on the
+server (`frontend/src/lib/api.ts` is marked `server-only`), so the backend address never reaches
+the client. The browser can call the API through the web app's relay for two paths only, health
+and the CSV download; every other path answers 404. The relay passes the visitor's address on,
+so the API's rate limit applies per visitor. The only other browser-side fetch is the map
+basemap (`tiles.openfreemap.org`), and the map draws stations on a blank background when that
+host is unreachable.
+
+`frontend/src/proxy.ts` runs before every page. It sends `/en/...` to the bare path, serves
+English at the root and Russian and Kazakh under `/ru` and `/kk`, and sets a Content Security
+Policy with a fresh nonce for each request.
 
 ## Data flow
 
@@ -53,6 +63,7 @@ flowchart TD
     U --> FE[Daily means, >= 18 valid hours]
     FE --> M[Models + conformal intervals]
     M --> BT[Backtest forecasts<br/>kind = backtest]
+    M -->|input under 36 h old| OP[Operational forecasts<br/>kind = operational]
     U --> AN[Anomaly detectors]
     BT --> AN
 ```
@@ -66,16 +77,20 @@ its reason and its raw value, so counts reconcile with the source files.
 
 | Path | Role |
 |---|---|
-| `backend/src/qalaair/sources/` | Source clients: HTTP with retries, OpenAQ archive parser, GHCNh parser |
+| `backend/src/qalaair/sources/` | Source clients: HTTP with retries, OpenAQ archive parser, OpenAQ API v3 client, GHCNh parser |
 | `backend/src/qalaair/quality/` | `rules.py` (one reading), `context.py` (fault days) |
 | `backend/src/qalaair/ingest/` | Source register, station candidates, upsert pipeline |
-| `backend/src/qalaair/forecast/` | Feature table, models, conformal intervals, backtest runner, report |
+| `backend/src/qalaair/forecast/` | Feature table, models, conformal intervals, backtest runner, report, operational issue |
 | `backend/src/qalaair/anomaly/` | Detectors and the four-way classification |
 | `backend/src/qalaair/analysis/` | AQI and NowCast, weather associations |
-| `backend/src/qalaair/api/` | FastAPI app, rate limit, security headers |
+| `backend/src/qalaair/api/` | FastAPI app (JSON and the CSV download), rate limit, security headers |
 | `backend/migrations/` | Alembic: schema, then the `sensor_stats` materialized view |
-| `frontend/src/app/` | One folder per page |
-| `frontend/src/components/` | Logo, nav, time chart (SVG), station map (MapLibre) |
+| `frontend/src/app/[lang]/` | One folder per page, under the language segment |
+| `frontend/src/app/api/v1/` | Relay for health and the CSV download |
+| `frontend/src/proxy.ts` | Language routing and the per-request CSP nonce |
+| `frontend/src/i18n/` | Strings in English, Russian and Kazakh |
+| `frontend/src/components/` | Mark, navigation, time chart, smog stripes, hour-by-month grid, station map, tables |
+| `frontend/scripts/` | Palette check, link preview renderer |
 
 ## Decisions
 
@@ -93,7 +108,9 @@ ingestion run; those endpoints now answer in 5 ms at p50.
 
 ### Batch jobs
 
-Archives update daily. A cron-driven CLI matches that rhythm.
+Archives update daily and the OpenAQ API hourly. A scheduled CLI matches that rhythm: Task
+Scheduler on Windows or cron elsewhere ([OPERATIONS.md](OPERATIONS.md)). Exit codes tell the
+scheduler whether a run succeeded (0), failed (1) or was partial (2).
 
 ### Server-rendered pages
 

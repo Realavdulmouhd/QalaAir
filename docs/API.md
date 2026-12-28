@@ -1,6 +1,6 @@
 # API
 
-Base path `/api/v1`. JSON only, GET only, no authentication. Times are ISO 8601; fields ending
+Base path `/api/v1`. GET only, no authentication. JSON everywhere except the station CSV download. Times are ISO 8601; fields ending
 in `_utc` are UTC, and series points carry local wall-clock time in the stated `timezone`.
 The OpenAPI schema is at `/api/openapi.json`. Swagger UI is switched off because it loads
 scripts from a CDN, which the API's CSP forbids; load the schema into any OpenAPI viewer.
@@ -16,7 +16,7 @@ Many responses include:
 {"status": "stale", "last_observation_utc": "2025-11-14T11:00:00+00:00", "age_hours": 9555.0}
 ```
 
-`status` is `live` (newest reading 3 hours old or less), `delayed` (48 hours or less) or
+`status` is `live` (newest reading under 2 hours old), `delayed` (2 to 6 hours) or
 `stale`. With no data, `status` is `no_data` and the other fields are null. "Newest reading"
 means the newest one that is not flagged invalid, so a broken sensor that keeps sending
 impossible values does not look live.
@@ -63,13 +63,50 @@ Per local month: `{month, hours_with_data, completeness}` for PM2.5.
 ### `GET /overview`
 
 Reference monitor summary: `freshness`, `nowcast_pm25`, `aqi` (`index, category, label,
-concentration`), `aqi_scale`, `is_current`, `last_24h`; low-cost `network` counts; WHO 2021
-`guidelines` for reference lines.
+concentration`), `aqi_scale`, `is_current` (true when `freshness.status` is `live`), `last_24h`,
+`last_48h` (hourly points of the 48 hours up to the newest reading); low-cost `network` counts;
+WHO 2021 `guidelines` for reference lines.
+
+### `GET /stations/{id}/readings.csv?start=&end=&parameter=pm25`
+
+Hourly readings as a CSV download (`Content-Disposition: attachment`). `start` and `end` are ISO
+dates or datetimes (UTC when no offset is given); the range must be positive and at most 400
+days, else 422. Unknown station: 404. Rate limited like every other endpoint.
+
+The first six lines start with `#` and name the station and provider, the source with its URL
+and attribution, the licence, the units, the time zones, and the range. Then one header row and
+one row per reading: `measured_at_utc, parameter, value, unit, raw_value, raw_unit,
+raw_timestamp, quality_flag, quality_reasons, ingested_from`. Suspect and invalid readings are
+included with their flag. Any cell that starts with `=`, `+`, `-`, `@`, tab or carriage return
+gets a leading `'`, so a spreadsheet shows it as text instead of running it; a negative value
+such as `-999` arrives as `'-999`.
+
+The web app relays this one path, so the station page's download form works from the browser.
+
+### `GET /history/daily`
+
+Every local day of the reference record: `{day, mean, valid_hours}`. `mean` is null when the day
+has fewer than 18 valid hours (`min_valid_hours`). Cached for 10 minutes.
+
+### `GET /history/hour-by-month`
+
+288 cells, one per calendar month and local hour, across all years: `{month, hour, valid_hours,
+median}`. `median` is null when a cell has fewer than 20 valid hours (`min_valid_hours`). Cached
+for 10 minutes.
 
 ### `GET /forecast/latest`
 
-Operational forecast. Returns `status: "unavailable"` and a `reason` when the reference data is
-more than 30 hours old, which it is for the data held now (newest reading November 2025).
+The newest operational forecast for the reference monitor.
+
+- `status: "unavailable"` with a `reason` when the newest valid reference reading is 36 hours
+  old or more (`max_input_age_hours`), or there is none. This is the answer for the data held
+  now: the newest reading is from 14 November 2025. `forecasts` is empty.
+- `status: "not_issued"` when the data is current but no operational forecast is stored yet.
+- `status: "issued"`, `kind: "operational"`, with `forecasts` of `{issued_for, target_day,
+  horizon_days, forecast, lower, upper, interval_level, model, model_version_id,
+  model_fingerprint}`, one per lead.
+
+`qalaair issue-forecast` writes these rows; see [OPERATIONS.md](OPERATIONS.md).
 
 ### `GET /forecast/evaluation`
 
@@ -99,6 +136,61 @@ newest `items`.
 
 Per-station reading counts by flag, hourly completeness and freshness, plus recent ingestion
 runs.
+
+### `GET /meta`
+
+The site's fixed rules in one place: freshness bands (`live_below` 2 h, `delayed_below` 6 h), the
+36-hour limit on forecast input, the reference station, the time zone (`Asia/Almaty`, UTC+5), the
+WHO 2021 guidelines, the EPA PM2.5 breakpoints, the 18 valid hours a daily mean needs, and each
+data flag's threshold. The methodology page prints these values; nothing is copied by hand.
+
+### `GET /latest`
+
+Newest valid PM2.5 and PM10 per station, each with its freshness object, class and source.
+
+### `GET /recent?parameter=pm25&hours=72`
+
+Hourly values at the reference monitor and the hourly median of low-cost sensors, over the last
+`hours` (24 to 168) of record. `low_cost_stations` gives how many sensors fed each median. When
+the reference monitor does not report the parameter, `reference` is empty and `note` says so.
+
+### `GET /network/timeline?parameter=pm25&hours=72`
+
+One value per station per hour, for the map's timeline. `hours` is 6 to 168.
+
+### `GET /history/monthly` and `GET /history/weekday-hour`
+
+Daily-mean distribution per month and per year-month, and the median per weekday and local hour,
+each with `valid_hours` so a reader can tell a thin cell from a full one.
+
+### `GET /analysis/pollution`
+
+Days above the WHO 24-hour guideline by year, month and season, and PM2.5 against PM10 pairs from
+stations that report both. `reference_reports_pm10` is false for station 8876.
+
+### `GET /analysis/wind?season=all`
+
+Wind rose by PM2.5 class and daily weather against PM2.5, from GHCNh station 36870. `season` is
+`all`, `heating` or `non_heating`. `upper_air` is a sentence saying there are no upper-air
+soundings, so the API makes no claim about inversions.
+
+### `GET /flags?rule=&station_id=&limit=100`
+
+Hours flagged by the four data rules (`spike`, `flatline`, `impossible`, `divergence`), newest
+first, with `thresholds`, a `summary` per rule and station class, and daily counts for the last
+90 days. `limit` is 1 to 500. Flags never change a reading.
+
+### `GET /quality/coverage`, `GET /quality/missingness?days=30`, `GET /quality/rejected`
+
+Monthly coverage per station class; valid hours per station per local day over the last `days` (7
+to 90) of record; readings refused on ingest, by reason and month.
+
+### `GET /forecast/model`
+
+What the forecast is and where it came from: target (daily mean PM2.5), horizons (1, 2 and 3 days,
+labelled 24, 48 and 72 h), interval level, the model chosen per lead on validation, the train
+date, `data_ends_utc`, the train, validation and test splits, and `test_period` with its first
+and last issue day and `last_target_day`, the last day scored.
 
 ## Example
 

@@ -15,13 +15,13 @@ def get_engine(url: str | None = None) -> Engine:
     return create_engine(url, pool_pre_ping=True, connect_args={"options": "-c timezone=UTC"})
 
 
-def session_factory(engine: Engine | None = None) -> sessionmaker[Session]:
+def make_sessions(engine: Engine | None = None) -> sessionmaker[Session]:
     return sessionmaker(bind=engine or get_engine(), expire_on_commit=False)
 
 
 @contextmanager
-def session_scope(engine: Engine | None = None) -> Iterator[Session]:
-    s = session_factory(engine)()
+def db_scope(engine: Engine | None = None) -> Iterator[Session]:
+    s = make_sessions(engine)()
     try:
         yield s
         s.commit()

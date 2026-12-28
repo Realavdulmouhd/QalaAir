@@ -1,6 +1,6 @@
 # Forecast evaluation report
 
-Generated 2026-12-17T20:12:06.437080+00:00 by `qalaair forecast`. Station: OpenAQ location 8876.
+Generated 2026-12-23T12:17:27.529509+00:00 by `qalaair forecast`. Station: OpenAQ location 8876.
 Target: `pm25_daily_mean`. Interval level: 80% (split conformal, log space).
 
 ## Data
@@ -29,7 +29,7 @@ Chosen: 1 day: Ridge regression (log); 2 day: Random forest; 3 day: Random fores
 
 ## Test results, 1-day lead
 
-| Model | n | MAE | RMSE | R² | Bias | Skill vs persistence | Interval hit rate | Mean width |
+| Model | n | MAE | RMSE | R² | Bias | Gain over persistence | Interval hit rate | Mean width |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Persistence | 482 | 8.49 | 14.65 | 0.59 | -0.02 | 0.0% | 86.9% | 33.1 |
 | Seasonal naive (7 d) | 482 | 11.70 | 20.66 | 0.18 | -0.25 | -37.9% | 85.3% | 40.5 |
@@ -41,7 +41,7 @@ Chosen: 1 day: Ridge regression (log); 2 day: Random forest; 3 day: Random fores
 
 ## Test results, 2-day lead
 
-| Model | n | MAE | RMSE | R² | Bias | Skill vs persistence | Interval hit rate | Mean width |
+| Model | n | MAE | RMSE | R² | Bias | Gain over persistence | Interval hit rate | Mean width |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Persistence | 479 | 11.05 | 18.65 | 0.34 | -0.08 | 0.0% | 85.2% | 41.2 |
 | Seasonal naive (7 d) | 479 | 11.80 | 20.74 | 0.18 | -0.21 | -6.8% | 84.8% | 40.8 |
@@ -53,7 +53,7 @@ Chosen: 1 day: Ridge regression (log); 2 day: Random forest; 3 day: Random fores
 
 ## Test results, 3-day lead
 
-| Model | n | MAE | RMSE | R² | Bias | Skill vs persistence | Interval hit rate | Mean width |
+| Model | n | MAE | RMSE | R² | Bias | Gain over persistence | Interval hit rate | Mean width |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Persistence | 477 | 11.14 | 18.83 | 0.33 | -0.15 | 0.0% | 86.0% | 42.8 |
 | Seasonal naive (7 d) | 477 | 11.80 | 20.77 | 0.18 | -0.25 | -5.9% | 85.1% | 40.7 |
@@ -106,4 +106,3 @@ Chosen: 1 day: Ridge regression (log); 2 day: Random forest; 3 day: Random fores
 | `w_p_change` | 0.8% |
 | `w_p_mean` | 0.8% |
 | `y_lag2` | 0.7% |
-

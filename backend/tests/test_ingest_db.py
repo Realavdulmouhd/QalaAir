@@ -6,6 +6,7 @@ import httpx
 import pytest
 import respx
 from sqlalchemy import func, select, text
+from sqlalchemy.orm import Session
 
 from qalaair.ingest.pipeline import ingest_ghcnh, ingest_openaq_archive
 from qalaair.ingest.registry import StationCandidate
@@ -158,7 +159,7 @@ def test_non_finite_values_are_stored_invalid_without_a_value(session, raw):
     assert (m.quality_flag, m.quality_reasons) == ("invalid", ["unparseable_value"])
 
 
-def test_fault_days_use_utc_days_whatever_the_session_time_zone(session):
+def test_fault_days_use_utc_days_whatever_the_connection_time_zone(session):
     from qalaair.quality.context import flag_fault_days
 
     # 19:30 and 20:30 UTC on 14 Jan fall on 15 Jan in Almaty (UTC+5). Only the UTC day 14 Jan
@@ -173,11 +174,19 @@ def test_fault_days_use_utc_days_whatever_the_session_time_zone(session):
         r.get(url__regex=rf"{BASE}/\?.*").mock(return_value=httpx.Response(200, text=_listing([K1])))
         r.get(f"{BASE}/{K1}").mock(return_value=httpx.Response(200, content=make_csv_gz(rows)))
         ingest_openaq_archive(session, [CAND], date(2025, 1, 15), date(2025, 1, 15))
-    for zone in ("UTC", "Asia/Almaty"):
-        session.execute(text(f"set time zone '{zone}'"))
-        flag_fault_days(session)
-        flags = dict(session.execute(text("select raw_value, quality_flag from measurement")).all())
-        assert flags == {"1500": "invalid", "20": "invalid", "25": "valid"}, zone
+    # flag_fault_days commits, so a zone change outlives its transaction. Run on a connection of
+    # its own and throw it away, so no pooled connection is left on Almaty time.
+    conn = session.get_bind().connect()
+    zoned = Session(bind=conn)
+    try:
+        for zone in ("UTC", "Asia/Almaty"):
+            zoned.execute(text(f"set time zone '{zone}'"))
+            flag_fault_days(zoned)
+            flags = dict(zoned.execute(text("select raw_value, quality_flag from measurement")).all())
+            assert flags == {"1500": "invalid", "20": "invalid", "25": "valid"}, zone
+    finally:
+        zoned.close()
+        conn.invalidate()
 
 
 def test_weather_reingest_rewrites_rows_when_a_cleaning_rule_changes(session, monkeypatch):

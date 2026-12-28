@@ -57,8 +57,8 @@ All read from environment variables with the `QALAAIR_` prefix (`backend/src/qal
 uv run alembic revision --autogenerate -m "describe change"
 ```
 
-`migrations/env.py` excludes PostGIS's own tables from autogenerate. Review every generated
-file; autogenerate does not see materialized views.
+`migrations/env.py` excludes PostGIS's own tables from autogenerate. Read each new migration
+file before applying it; autogenerate does not see materialized views.
 
 ### Lint and test
 
@@ -128,7 +128,7 @@ The first renders the evaluation Markdown from the latest JSON. The second times
 
 ## Conventions
 
-- Never add fallback or placeholder data. If a source is missing, show the empty state.
+- Never add fallback or stand-in data. If a source is missing, show the empty state.
 - Keep observations and predictions in separate tables.
 - New quality rules record a reason string and never change `raw_value`.
 - Any number written in `docs/` must come from a run whose output is checked in or reproducible.

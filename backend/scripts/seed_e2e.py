@@ -3,7 +3,8 @@
 The readings are made up, so the script refuses any database whose name does not end in
 _test or _e2e. It shapes the data to reach the states the browser tests check: a reference
 monitor whose last hourly reading is 0.0, an isolated measured day, a two-day run that leaves a
-single-day forecast band, 34 low-cost sensors and one weather station.
+single-day forecast band, 34 low-cost sensors (six of them also report PM10, and one has a
+single spike for the flag rules) and one weather station.
 
 Usage: QALAAIR_DATABASE_URL=postgresql+psycopg://.../qalaair_e2e uv run python scripts/seed_e2e.py
 """
@@ -18,8 +19,9 @@ from alembic.config import Config
 from sqlalchemy import func, make_url, text
 
 from qalaair.anomaly.detect import run_detection
+from qalaair.anomaly.flags import run_flags
 from qalaair.config import get_settings
-from qalaair.db import session_scope
+from qalaair.db import db_scope
 from qalaair.forecast.run import run_forecast
 from qalaair.ingest.pipeline import refresh_stats, seed_sources
 from qalaair.models import IngestionRun, Sensor, Station, WeatherObservation
@@ -29,6 +31,8 @@ FIRST, LAST = "2022-01-01", "2025-06-30 23:00"
 # Local days left without data, so 2025-02-10 stands alone and 2025-02-20/21 form a pair.
 GAPS = [("2025-02-05", "2025-02-09"), ("2025-02-11", "2025-02-19"), ("2025-02-22", "2025-02-26")]
 LOW_COST_SENSORS = 34
+PM10_SENSORS = 6
+SPIKE_SENSOR = 3
 INSERT = text(
     "insert into measurement (sensor_id, measured_at, value, unit, raw_value, raw_unit, raw_timestamp, "
     "quality_flag, quality_reasons, ingestion_run_id) values (:sensor_id, :measured_at, :value, 'ug/m3', "
@@ -54,8 +58,11 @@ def _station(s, sid, name, cls, lat, lon, source="openaq-archive", provider="Syn
     return st
 
 
-def _sensor(s, st):
-    se = Sensor(station_id=st.id, source_sensor_id=f"e2e-{st.source_station_id}", parameter="pm25", unit="ug/m3")
+def _sensor(s, st, parameter="pm25"):
+    suffix = "" if parameter == "pm25" else f"-{parameter}"
+    se = Sensor(
+        station_id=st.id, source_sensor_id=f"e2e-{st.source_station_id}{suffix}", parameter=parameter, unit="ug/m3"
+    )
     s.add(se)
     s.flush()
     return se
@@ -104,7 +111,7 @@ def seed(s) -> None:
         "reference",
         43.252855,
         76.93118,
-        provider="U.S. Department of State (synthetic test data)",
+        provider="U.S. Department of State, synthetic test data",
     )
     idx, ref_values = reference_hours(rng)
     _write(s, _sensor(s, ref).id, run.id, idx, ref_values)
@@ -116,7 +123,14 @@ def seed(s) -> None:
         lon = 76.78 + 0.02 * (n % 6)
         st = _station(s, f"9{n:03d}", f"Test sensor {n + 1:02d}", "low_cost", lat, lon)
         values = np.round(np.clip(ref_values[-len(recent) :] * 1.3 + rng.normal(0, 2, len(recent)), 0, None), 1)
+        if n == SPIKE_SENSOR:
+            # One hour far above the same hour on the previous week, for the spike rule.
+            values[-30] = values[-30] + 400
         _write(s, _sensor(s, st).id, run.id, recent, values)
+        if n < PM10_SENSORS:
+            # PM10 above PM2.5 by a margin, so the impossible-value rule stays quiet.
+            pm10 = np.round(values * 1.6 + 5 + rng.normal(0, 2, len(recent)).clip(0), 1)
+            _write(s, _sensor(s, st, "pm10").id, run.id, recent, pm10)
 
     wx = _station(
         s,
@@ -163,12 +177,13 @@ def main() -> int:
     cfg.set_main_option("script_location", str(BACKEND / "migrations"))
     cfg.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
     command.upgrade(cfg, "head")
-    with session_scope() as s:
+    with db_scope() as s:
         s.execute(text("truncate data_source, ingestion_run, station, model_version restart identity cascade"))
         seed(s)
         refresh_stats(s)
         run_forecast(s, "8876")
         run_detection(s)
+        run_flags(s)
     print(f"Seeded {name}.")
     return 0
 

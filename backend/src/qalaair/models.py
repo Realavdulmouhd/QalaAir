@@ -35,6 +35,7 @@ QUALITY_FLAGS = ("valid", "suspect", "invalid")
 SENSOR_CLASSES = ("reference", "low_cost", "weather")
 ANOMALY_KINDS = ("environmental", "measurement", "model", "data_quality")
 FORECAST_KINDS = ("backtest", "operational")
+FLAG_RULES = ("spike", "flatline", "impossible", "divergence")
 
 
 class Base(DeclarativeBase):
@@ -222,5 +223,25 @@ class Anomaly(Base):
     kind: Mapped[str] = mapped_column(String(16))
     method: Mapped[str] = mapped_column(String(32))
     score: Mapped[float]
+    detail: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    detected_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class DataFlag(Base):
+    """One rule firing on one sensor-hour. A flag points at data; it never changes it."""
+
+    __tablename__ = "data_flag"
+    __table_args__ = (
+        UniqueConstraint("sensor_id", "hour", "rule"),
+        CheckConstraint(f"rule in {FLAG_RULES}", name="rule_ck"),
+        Index("ix_data_flag_hour", "hour"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    sensor_id: Mapped[int] = mapped_column(ForeignKey("sensor.id"))
+    hour: Mapped[datetime]
+    rule: Mapped[str] = mapped_column(String(16))
+    value: Mapped[float | None]
+    score: Mapped[float | None]
     detail: Mapped[dict[str, Any]] = mapped_column(default=dict)
     detected_at: Mapped[datetime] = mapped_column(server_default=func.now())

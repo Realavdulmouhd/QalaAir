@@ -32,9 +32,37 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## IBM Plex Sans and IBM Plex Mono
+## Photograph: Smog over Almaty
 
-`frontend/public/fonts/*.woff2` are IBM Plex Sans (Copyright 2019 IBM Corp.) and IBM Plex Mono
-(Copyright 2017 IBM Corp.), Latin, Latin Extended and Greek subsets as packaged by Fontsource
-(`@fontsource/ibm-plex-sans` 5.3.1, `@fontsource/ibm-plex-mono` 5.3.2). They are licensed under
-the SIL Open Font License 1.1; the full text is in `frontend/public/fonts/OFL.txt`.
+`frontend/public/photos/smog-over-almaty-1600.webp` and `smog-over-almaty-800.webp` are resized
+copies of "Smog over Almaty.jpg" by Igors Jefimovs, taken 12 January 2014, from Wikimedia
+Commons: https://commons.wikimedia.org/wiki/File:Smog_over_Almaty.jpg
+
+It is licensed under the Creative Commons Attribution 3.0 Unported licence (CC BY 3.0):
+https://creativecommons.org/licenses/by/3.0/
+
+Changes: scaled to 1600 and 800 pixels wide, converted to WebP, and the embedded metadata
+removed. Not cropped or recoloured. The History page credits it as "Smog over Almaty, 12 January
+2014. Photo: Igors Jefimovs, CC BY 3.0, via Wikimedia Commons", linked to the file page and the
+licence.
+
+## Fonts: IBM Plex Sans and IBM Plex Mono
+
+`frontend/public/fonts/ibm-plex-sans-var.woff2`, `ibm-plex-mono-400.woff2` and
+`ibm-plex-mono-500.woff2` are IBM Plex, Copyright © 2017 IBM Corp. with Reserved Font Name
+"Plex", under the SIL Open Font License 1.1. The full licence is in
+`frontend/public/fonts/OFL.txt`. Project page: https://github.com/IBM/plex. The logo's wordmark
+is the word "QalaAir" drawn as outlines from IBM Plex Sans; no font file is embedded in it.
+
+## Basemap
+
+The map loads its basemap at run time from OpenFreeMap (https://openfreemap.org), styles
+"positron" and "dark". The map data is © OpenStreetMap contributors under the Open Database
+License (https://www.openstreetmap.org/copyright), with OpenMapTiles schema; the map shows this
+attribution in its corner. No tiles are stored in this repository.
+
+## Libraries bundled in the web app
+
+Apache ECharts (Apache License 2.0), MapLibre GL JS (BSD 3-Clause), Lucide icons (ISC) and
+Next.js and React (MIT) are installed from npm at the versions pinned in
+`frontend/package-lock.json`. Their licence texts ship inside each package.

@@ -63,5 +63,5 @@ reference lines. Categories describe air, not health. QalaAir gives no medical a
 
 ## Forecasts
 
-Backtests only, on one 16-month test period, for one station. Winter intervals cover 64% to
+Backtests only, on one 16-month test period, for one station. Winter intervals cover 61% to
 73% of outcomes against a nominal 80%. See [MODEL_CARD.md](MODEL_CARD.md).

@@ -64,7 +64,10 @@ def normalise_unit(parameter: str, raw_unit: str, raw_value: str) -> tuple[float
     if unit == target:
         return v, target, None
     if (unit, target) in _SCALE:
-        return v * _SCALE[(unit, target)], target, None
+        converted = v * _SCALE[(unit, target)]
+        if not math.isfinite(converted):  # a value near the float limit overflows when scaled
+            return None, target, "unparseable_value"
+        return converted, target, None
     return None, target, "unit_unconvertible"
 
 

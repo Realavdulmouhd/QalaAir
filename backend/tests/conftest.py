@@ -58,7 +58,7 @@ def session(engine):
     with engine.begin() as c:
         c.execute(
             text(
-                "truncate anomaly, forecast, evaluation, model_version, measurement, weather_observation, "
+                "truncate data_flag, anomaly, forecast, evaluation, model_version, measurement, weather_observation, "
                 "sensor, station, ingestion_run, data_source restart identity cascade"
             )
         )

@@ -1,47 +1,82 @@
+import { getDict, type Dict, type Locale } from "@/i18n";
+
+/* Dates and numbers in each language's own conventions: day-month order and decimal commas in
+   Russian and Kazakh, a decimal point in English. Every time is Almaty local time (UTC+5); a view
+   names the zone once. */
+
 export const TZ = "Asia/Almaty";
-export const MISSING = "n/a";
+export const TAG: Record<Locale, string> = { en: "en-GB", ru: "ru-RU", kk: "kk-KZ" };
 
-const dt = new Intl.DateTimeFormat("en-GB", {
-  timeZone: TZ, day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false,
-});
-const d = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, day: "numeric", month: "short", year: "numeric" });
-const dNoTz = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+export type Fmt = ReturnType<typeof makeFmt>;
 
-/** UTC instant -> Almaty local date and time, labelled. */
-export const localDateTime = (iso: string | null | undefined) => (iso ? `${dt.format(new Date(iso))} Almaty` : MISSING);
-export const localDate = (iso: string | null | undefined) => (iso ? d.format(new Date(iso)) : MISSING);
-/** A calendar day string (YYYY-MM-DD) that is already local. */
-export const calendarDay = (day: string) => dNoTz.format(new Date(`${day}T00:00:00Z`));
+const cache = new Map<Locale, Fmt>();
 
-export function age(hours: number | null | undefined): string {
-  if (hours == null) return "no data";
-  if (hours < 0) return "just now";
-  if (hours < 1) return `${Math.round(hours * 60)} min old`;
-  if (hours < 48) return `${Math.round(hours)} h old`;
-  const days = hours / 24;
-  if (days < 60) return `${Math.round(days)} days old`;
-  return `${(days / 30.44).toFixed(0)} months old`;
+export function fmt(lang: Locale): Fmt {
+  let f = cache.get(lang);
+  if (!f) {
+    f = makeFmt(lang);
+    cache.set(lang, f);
+  }
+  return f;
 }
 
-export const num = (v: number | null | undefined, digits = 1) =>
-  v == null || Number.isNaN(v) ? MISSING : v.toLocaleString("en-GB", { minimumFractionDigits: digits, maximumFractionDigits: digits });
-export const int = (v: number | null | undefined) => (v == null ? MISSING : Math.round(v).toLocaleString("en-GB"));
-export const pct = (v: number | null | undefined, digits = 0) => (v == null ? MISSING : `${(v * 100).toFixed(digits)}%`);
+function makeFmt(lang: Locale) {
+  const tag = TAG[lang];
+  const dateTime = new Intl.DateTimeFormat(tag, {
+    timeZone: TZ, day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  });
+  const date = new Intl.DateTimeFormat(tag, { timeZone: TZ, day: "numeric", month: "short", year: "numeric" });
+  const dayUtc = new Intl.DateTimeFormat(tag, { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+  const shortDay = new Intl.DateTimeFormat(tag, { timeZone: "UTC", day: "numeric", month: "short" });
+  const hour = new Intl.DateTimeFormat(tag, { timeZone: TZ, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const wall = new Intl.DateTimeFormat(tag, { timeZone: "UTC", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const month = new Intl.DateTimeFormat(tag, { timeZone: "UTC", month: "short" });
+  const monthLong = new Intl.DateTimeFormat(tag, { timeZone: "UTC", month: "long" });
+  // A missing value is said in words, never shown as a blank, a dash or a zero.
+  const missing = getDict(lang).noValue;
+  const n = (v: number | null | undefined, digits = 1) =>
+    v == null || Number.isNaN(v) ? missing : v.toLocaleString(tag, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return {
+    tag,
+    /** UTC instant, shown as Almaty date and time. */
+    dateTime: (iso: string | null | undefined) => (iso ? dateTime.format(new Date(iso)) : missing),
+    date: (iso: string | null | undefined) => (iso ? date.format(new Date(iso)) : missing),
+    hour: (iso: string) => hour.format(new Date(iso)),
+    /** A calendar day string (YYYY-MM-DD) that is already local. */
+    day: (d: string) => dayUtc.format(new Date(`${d}T00:00:00Z`)),
+    /** A naive Almaty wall-clock time ("2025-01-15T03:00:00") as stored by the series endpoint. */
+    wall: (t: string) => wall.format(new Date(`${t.slice(0, 19)}Z`)),
+    shortDay: (d: string) => shortDay.format(new Date(`${d}T00:00:00Z`)),
+    month: (m: number) => month.format(new Date(Date.UTC(2001, m - 1, 1))),
+    monthLong: (m: number) => monthLong.format(new Date(Date.UTC(2001, m - 1, 1))),
+    num: n,
+    int: (v: number | null | undefined) => (v == null ? missing : Math.round(v).toLocaleString(tag)),
+    pct: (v: number | null | undefined, digits = 0) =>
+      v == null ? missing : (v * 100).toLocaleString(tag, { minimumFractionDigits: digits, maximumFractionDigits: digits }) + "%",
+  };
+}
 
-export const AQI_VAR: Record<string, string> = {
-  good: "var(--aqi-good)",
-  moderate: "var(--aqi-moderate)",
-  unhealthy_sensitive: "var(--aqi-usg)",
-  unhealthy: "var(--aqi-unhealthy)",
-  very_unhealthy: "var(--aqi-very)",
-  hazardous: "var(--aqi-hazardous)",
-};
+export function age(hours: number | null | undefined, t: Dict["age"]): string {
+  if (hours == null) return t.noData;
+  if (hours < 0) return t.justNow;
+  if (hours < 1) return t.min(Math.round(hours * 60));
+  if (hours < 48) return t.h(Math.round(hours));
+  const days = hours / 24;
+  if (days < 60) return t.d(Math.round(days));
+  if (days < 730) return t.mo(Math.round(days / 30.44));
+  return t.y(Math.round(days / 365.25));
+}
 
-export const CLASS_LABEL: Record<string, string> = {
-  reference: "Reference monitor",
-  low_cost: "Low-cost sensor",
-  weather: "Weather station",
-};
+export const AQI_ORDER = ["good", "moderate", "unhealthy_sensitive", "unhealthy", "very_unhealthy", "hazardous"] as const;
+/** US EPA 2024 PM2.5 breakpoints, upper edge of each category, µg/m³ (24-hour mean). */
+export const AQI_UPPER = [9.0, 35.4, 55.4, 125.4, 225.4, 325.4];
+
+export function aqiCategory(v: number | null | undefined): (typeof AQI_ORDER)[number] | null {
+  if (v == null || v < 0) return null;
+  const c = Math.floor(v * 10 + 1e-9) / 10;
+  const i = AQI_UPPER.findIndex((hi) => c <= hi);
+  return AQI_ORDER[i < 0 ? 5 : i];
+}
 
 export const MODEL_LABEL: Record<string, string> = {
   persistence: "Persistence",

@@ -4,6 +4,8 @@ import httpx
 import pytest
 import respx
 from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.orm import sessionmaker
 
 from qalaair.api import app as appmod
 from qalaair.ingest.pipeline import ingest_openaq_archive
@@ -169,6 +171,37 @@ def test_freshness_ignores_a_newest_reading_that_is_invalid(client, session):
     assert overview["reference"]["freshness"]["last_observation_utc"] == "2025-01-14T22:00:00+00:00"
     quality = client.get("/api/v1/quality").json()["stations"][0]
     assert quality["freshness"]["last_observation_utc"] == "2025-01-14T22:00:00+00:00"
+
+
+def test_api_times_are_utc_whatever_the_connection_time_zone(client, session):
+    _seed(session, values=[20, 21, 22, 23, -999])
+    factory = sessionmaker(bind=session.get_bind())
+
+    def _db_in_almaty_time():
+        s = factory()
+        s.execute(text("set time zone 'Asia/Almaty'"))
+        try:
+            yield s
+        finally:
+            s.execute(text("set time zone 'UTC'"))
+            s.close()
+
+    appmod.app.dependency_overrides[appmod.db] = _db_in_almaty_time
+    station = client.get("/api/v1/stations").json()["features"][0]["properties"]
+    overview = client.get("/api/v1/overview").json()
+    quality = client.get("/api/v1/quality").json()
+    health = client.get("/api/v1/health").json()
+    stamps = [
+        station["freshness"]["last_observation_utc"],
+        station["first_observation_utc"],
+        station["last_reading_utc"],
+        overview["reference"]["freshness"]["last_observation_utc"],
+        *(p["t_utc"] for p in overview["reference"]["last_48h"]),
+        quality["stations"][0]["freshness"]["last_observation_utc"],
+        *(r["started_at"] for r in health["last_ingestion"]),
+    ]
+    assert stamps and all(t.endswith("+00:00") for t in stamps), stamps
+    assert station["freshness"]["last_observation_utc"] == "2025-01-14T22:00:00+00:00"
 
 
 def test_rate_limited_reply_keeps_security_headers(client):

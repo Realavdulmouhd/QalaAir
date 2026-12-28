@@ -215,7 +215,7 @@ def _summary(report: dict) -> dict:
             h: {
                 k: round(v, 3) if isinstance(v, float) else v
                 for k, v in r["all"].items()
-                if k in ("n", "mae", "rmse", "r2", "coverage", "skill_vs_persistence")
+                if k in ("n", "mae", "rmse", "r2", "coverage", "gain_vs_persistence")
             }
             for h, r in m["by_horizon"].items()
         }
